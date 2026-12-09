@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --sg-bg-canvas: #0a0c0f;
+  --sg-bg-rail: #0e1116;
+  --sg-bg-surface: #11141a;
+  --sg-bg-elevated: #161a22;
+  --sg-border-subtle: #1f242d;
+  --sg-border-strong: #2c3340;
+  --sg-text-primary: #eceff4;
+  --sg-text-secondary: #9aa4b2;
+  --sg-text-muted: #667085;
+  --sg-accent-emerald: #10b981;
+  --sg-accent-emerald-soft: #34d399;
+  scrollbar-color: #2c3340 #0e1116;
+}
+
+html,
+body {
+  background-color: var(--sg-bg-canvas);
+  color: var(--sg-text-primary);
+  font-family: var(--font-sans);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keyboard-only focus rings with high contrast emerald */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+}
+
+/* Native <dialog> backdrop styling */
+dialog.sg-dialog::backdrop {
+  background: rgba(5, 7, 10, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}

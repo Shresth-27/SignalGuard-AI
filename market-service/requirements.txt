@@ -1,0 +1,6 @@
+# Tested on Python 3.15.3 (SignalGuard AI Market Data Service)
+fastapi==0.166.0
+uvicorn==0.56.0
+yfinance==1.8.0
+pandas==3.1.2
+cachetools==8.0.5
