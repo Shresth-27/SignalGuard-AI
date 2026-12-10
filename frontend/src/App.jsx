@@ -275,7 +275,15 @@ case 'forecasts':
     />
   )
       case 'manipulation':
-        return <ManipulationCenterView />
+  return (
+    <ManipulationCenterView
+      symbol={symbol}
+      period={period}
+      bundle={bundle}
+      onRefresh={handleRefreshMarket}
+      onChangeTimeframe={handleChangeTimeframe}
+    />
+  )
       case 'portfolio':
         return <PaperPortfolioView />
       case 'simulator':
