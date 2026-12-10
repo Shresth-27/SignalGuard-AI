@@ -293,7 +293,13 @@ case 'forecasts':
     />
   )
       case 'simulator':
-        return <ShockSimulatorView />
+  return (
+    <ShockSimulatorView
+      symbol={symbol}
+      bundle={bundle}
+      onRefresh={handleRefreshMarket}
+    />
+  )
       case 'settings':
         return (
           <SettingsView
