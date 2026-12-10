@@ -12,6 +12,7 @@ import {
   fetchMarketHistory,
   fetchCompanyInfo,
   fetchMarketNews,
+  fetchEvidencePacket,
 } from './services/marketApi'
 
 const CompanyResearchView = lazy(() =>
@@ -72,11 +73,12 @@ function App() {
         news: null,
       })
 
-      const [history, info, news] = await Promise.allSettled([
-        fetchMarketHistory(symbol, period, interval),
-        fetchCompanyInfo(symbol),
-        fetchMarketNews(symbol),
-      ])
+      const [history, info, news, evidence] = await Promise.allSettled([
+  fetchMarketHistory(symbol, period, interval),
+  fetchCompanyInfo(symbol),
+  fetchMarketNews(symbol),
+  fetchEvidencePacket(symbol),
+])
 
       if (!active) return
 
@@ -93,6 +95,9 @@ function App() {
           : null,
         news: news.status === 'fulfilled'
           ? news.value
+          : null,
+          evidence: evidence.status === 'fulfilled'
+          ? evidence.value
           : null,
       })
     }
@@ -244,9 +249,23 @@ function App() {
 />
         )
       case 'debate':
-        return <AgentDebateView />
-      case 'forecasts':
-        return <ForecastAnalysisView />
+  return (
+    <AgentDebateView
+      symbol={symbol}
+      bundle={bundle}
+      onRefresh={handleRefreshMarket}
+    />
+  )
+
+case 'forecasts':
+  return (
+    <ForecastAnalysisView
+      symbol={symbol}
+      period={period}
+      bundle={bundle}
+      onChangeTimeframe={handleChangeTimeframe}
+    />
+  )
       case 'evidence':
         return <EvidenceExplorerView />
       case 'manipulation':
