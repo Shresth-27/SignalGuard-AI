@@ -94,3 +94,27 @@ export async function submitJudgeEventContext(payload) {
     throw extractApiError(error)
   }
 }
+
+// Gemini AI configuration status
+export async function fetchAnalysisStatus() {
+  try {
+    const response = await apiClient.get('/api/analysis/status')
+    return response.data
+  } catch (error) {
+    throw extractApiError(error)
+  }
+}
+
+// Multi-agent research debate
+export async function runAgentDebate(payload) {
+  try {
+    const response = await apiClient.post(
+      '/api/analysis/debate',
+      payload,
+      { timeout: 120000 }
+    )
+    return response.data
+  } catch (error) {
+    throw extractApiError(error)
+  }
+}

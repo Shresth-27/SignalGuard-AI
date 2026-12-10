@@ -2,7 +2,11 @@ import { useState } from 'react'
 import { AlertTriangle, Gavel, Play, Shield, TrendingDown, TrendingUp } from 'lucide-react'
 import { toast } from 'sonner'
 import { SourceCitationBar } from '../components/ui/SourceCitationBar'
-import { submitJudgeEventContext } from '../services/marketApi'
+import {
+  submitJudgeEventContext,
+  fetchAnalysisStatus,
+  runAgentDebate,
+} from '../services/marketApi'
 
 const AGENTS = [
   {
@@ -15,7 +19,7 @@ const AGENTS = [
       'Extracts verifiable growth catalysts, margin expansion drivers, and balance-sheet resilience strictly from retrieved market evidence.',
     rules: [
       'Every quantitative claim must reference an EV-* evidence ID and source URL.',
-      'Must address Bear counter-arguments explicitly in Round 2.',
+      'Cross-examination is planned for Round 2.',
       'Cannot extrapolate beyond observed market data.',
     ],
   },
@@ -29,7 +33,7 @@ const AGENTS = [
       'Challenges consensus assumptions by surfacing valuation multiples, volatility spikes, negative news catalysts, and margin risks.',
     rules: [
       'Prioritizes risk disclosures and negative news provenance.',
-      'Cross-examines Bull assumptions for unsupported extrapolations.',
+      'Flags unsupported assumptions in the evidence.',
       'Flags ambiguity when evidence is inconclusive.',
     ],
   },
@@ -76,7 +80,7 @@ const EVENT_TYPES = [
   'Sector Supply / Demand Shock',
 ]
 
-export function AgentDebateView({ symbol, bundle, onRefresh }) {
+export function AgentDebateView({ symbol = 'RELIANCE.NS', bundle }) {
   const [selectedAgentId, setSelectedAgentId] = useState('bull')
   const [selectedRoundId, setSelectedRoundId] = useState('round1')
 
@@ -86,35 +90,51 @@ export function AgentDebateView({ symbol, bundle, onRefresh }) {
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [contextRun, setContextRun] = useState(null)
+  const [debateResult, setDebateResult] = useState(null)
+  const [debateError, setDebateError] = useState('')
 
   const activeAgent = AGENTS.find((a) => a.id === selectedAgentId) || AGENTS[0]
   const activeRound = ROUNDS.find((r) => r.id === selectedRoundId) || ROUNDS[0]
-  const evidencePacket = contextRun?.evidencePacket || bundle.evidence
+  const evidencePacket = (contextRun?.eventInput?.symbol === symbol ? contextRun.evidencePacket : null) || bundle?.evidence
 
   const handleRunContext = async (e) => {
     e.preventDefault()
-    if (!eventTitle.trim()) {
-      toast.error('Enter a market event title before re-running analysis context.')
+    if (eventTitle.trim().length < 3 || eventTitle.trim().length > 200) {
+      toast.error('Enter a market event title of 3–200 characters.')
       return
     }
     setSubmitting(true)
+    setDebateResult(null)
+    setDebateError('')
+    setContextRun(null)
     try {
-      const result = await submitJudgeEventContext({
-        symbol,
-        eventTitle: eventTitle.trim(),
-        eventType,
-        horizon,
-        notes,
-      })
+      const payload = { symbol, eventTitle: eventTitle.trim(), eventType, horizon, notes }
+      const result = await submitJudgeEventContext(payload)
       setContextRun(result)
-      onRefresh(false)
-      toast.success(`Prepared ${result.runId} with ${result.evidencePacket.evidenceCount} verified evidence items`)
+      toast.success('Market evidence retrieved successfully.')
+      const status = await fetchAnalysisStatus()
+      if (!status.configured) {
+        setDebateError('Market evidence is ready. Authorized Gemini API access is pending.')
+        return
+      }
+      const debate = await runAgentDebate(payload)
+      setDebateResult(debate)
+      toast.success('Multi-agent analysis completed.')
     } catch (err) {
+      setDebateError(err.message)
       toast.error(err.message)
     } finally {
       setSubmitting(false)
     }
   }
+
+  const report = debateResult?.symbol === symbol
+    ? selectedRoundId === 'round3'
+      ? debateResult.agents?.judge?.report
+      : selectedRoundId === 'round1' && selectedAgentId !== 'judge'
+        ? debateResult.agents?.[selectedAgentId]?.report
+        : null
+    : null
 
   return (
     <div className="space-y-6">
@@ -126,7 +146,7 @@ export function AgentDebateView({ symbol, bundle, onRefresh }) {
           Bull, Bear, Risk &amp; Judge Debate Interface
         </h1>
         <p className="mt-1 max-w-2xl text-[13px] text-[#9AA4B2]">
-          Configure a judge-controlled market event for <span className="font-mono text-[#ECEFF4]">{symbol}</span> and re-run live evidence retrieval queued for the Phase 3 Gemini multi-agent debate engine.
+          Configure a judge-controlled market event for <span className="font-mono text-[#ECEFF4]">{symbol}</span> and re-run market evidence retrieval and Gemini research when configured.
         </p>
       </div>
 
@@ -145,12 +165,12 @@ export function AgentDebateView({ symbol, bundle, onRefresh }) {
               Judge-Controlled Market Event Input &amp; Analysis Re-Run
             </h2>
             <p className="mt-0.5 text-[11px] text-[#9AA4B2]">
-              Inject an evaluation event scenario and refresh live Yahoo Finance evidence for {symbol}.
+              Inject an evaluation event scenario and refresh available Yahoo Finance evidence for {symbol}.
             </p>
           </div>
           {contextRun && (
             <span className="rounded border border-[#10B981]/40 bg-[#10B981]/10 px-2 py-0.5 font-mono text-[11px] text-[#10B981]">
-              {contextRun.runId} · {contextRun.geminiPipeline.status}
+              {contextRun.runId} · {debateResult?.symbol === symbol ? 'AI_COMPLETE' : contextRun.geminiPipeline?.status || 'EVIDENCE_READY'}
             </span>
           )}
         </div>
@@ -279,7 +299,7 @@ export function AgentDebateView({ symbol, bundle, onRefresh }) {
           <p className="font-mono text-[10px] tracking-wider text-[#667085] uppercase">
             Active Agent Specification
           </p>
-          <h2 id="agent-mandate-heading" className="mt-1.5 text-[15px] font-semibold text-[#ECEFF4]">
+          <h2 id="agent-mandate-heading" className="mt-1.5 text-[15px] font-semibold tracking-tight text-[#ECEFF4]">
             {activeAgent.name} — {activeAgent.role}
           </h2>
           <p className="mt-2 text-[12px] leading-relaxed text-[#9AA4B2]">
@@ -337,21 +357,39 @@ export function AgentDebateView({ symbol, bundle, onRefresh }) {
             <div className="rounded border border-[#1F242D] bg-[#0E1116] p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-[11px] text-[#10B981] uppercase">
-                  Gemini Engine Integration Queued (Phase 3)
+                  {submitting ? 'Processing research' : debateResult?.symbol === symbol ? 'AI reports available' : 'Gemini research engine'}
                 </span>
                 <span className="font-mono text-[11px] text-[#667085]">
                   {evidencePacket ? `${evidencePacket.evidenceCount} Evidence Items Ready` : 'No Evidence Loaded'}
                 </span>
               </div>
               <p className="mt-2 text-[13px] font-medium text-[#ECEFF4]">
-                {activeAgent.name} · {activeRound.label} ({symbol})
+                {selectedRoundId === 'round3' ? 'Judge Agent' : activeAgent.name} · {activeRound.label} ({symbol})
               </p>
               <p className="mt-1 text-[12px] leading-relaxed text-[#9AA4B2]">
-                {contextRun
-                  ? `Judge event "${contextRun.eventInput.eventTitle}" (${contextRun.eventInput.eventType}, ${contextRun.eventInput.horizon}) is assembled with ${evidencePacket?.evidenceCount || 0} cited Yahoo Finance records. Live Gemini LLM debate generation will execute in Phase 3; no synthetic arguments are fabricated here.`
-                  : 'Live market evidence has been retrieved for this equity. Submit a judge market event above or wait for Phase 3 Gemini API integration to generate multi-agent debate turns.'}
+                {submitting
+                  ? 'Retrieving evidence and checking AI availability…'
+                  : selectedRoundId === 'round2'
+                    ? 'Cross-examination is not implemented yet.'
+                    : selectedRoundId === 'round1' && selectedAgentId === 'judge'
+                      ? 'Select Round 3 to view the Judge report.'
+                      : report
+                        ? 'Generated research report. Verify claims against original sources.'
+                        : 'Submit a market event to retrieve evidence and request AI research.'}
               </p>
             </div>
+
+            {debateError && (
+              <p role="status" className="rounded border border-amber-500/40 p-3 text-[12px] text-amber-400">
+                {debateError}
+              </p>
+            )}
+
+            {report && (
+              <div className="whitespace-pre-wrap break-words rounded border border-[#1F242D] bg-[#0E1116] p-4 text-[13px] leading-relaxed text-[#ECEFF4]">
+                {report}
+              </div>
+            )}
 
             <div className="flex items-start gap-2.5 rounded border border-[#1F242D] bg-[#0E1116] px-3.5 py-2.5 text-[12px] text-[#9AA4B2]">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" aria-hidden="true" />

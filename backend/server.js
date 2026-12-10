@@ -3,6 +3,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const { marketRouter, MARKET_SERVICE_URL } = require('./routes/market');
+const { analysisRouter } = require('./routes/analysis');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -58,7 +59,7 @@ app.get('/', (req, res) => {
     name: 'SignalGuard AI API',
     team: 'DEVNEXUS',
     hackathon: 'PromptWaves',
-    phase: 'phase-2-market-data',
+    phase: 'phase-3-ai-integration',
     healthEndpoint: '/api/health',
   });
 });
@@ -73,7 +74,7 @@ app.get('/api/health', async (req, res) => {
     service: 'SignalGuard AI Backend',
     team: 'DEVNEXUS',
     hackathon: 'PromptWaves',
-    phase: 'phase-2-market-data',
+    phase: 'phase-3-ai-integration',
     port: PORT,
     host: HOST,
     nodeVersion: process.version,
@@ -84,6 +85,7 @@ app.get('/api/health', async (req, res) => {
 });
 
 app.use('/api', marketRouter);
+app.use('/api', analysisRouter);
 
 app.use((req, res) => {
   res.status(404).json({
