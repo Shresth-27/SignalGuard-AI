@@ -36,6 +36,11 @@ const AGENT_PROMPTS = {
   `,
 };
 
+// Delay between API requests
+const delay = (ms) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
+// Generate individual agent report
 async function generateAgentReport(agent, context) {
   if (!Object.hasOwn(AGENT_PROMPTS, agent)) {
     throw new Error('Invalid research agent.');
@@ -74,23 +79,46 @@ async function generateAgentReport(agent, context) {
   };
 }
 
+// Sequential multi-agent debate
 async function runMultiAgentDebate(context) {
-  const [bull, bear, risk] = await Promise.all([
-    generateAgentReport('bull', context),
-    generateAgentReport('bear', context),
-    generateAgentReport('risk', context),
-  ]);
+  console.log('[Gnani Debate] Starting sequential execution');
 
+  // Bull Agent
+  const bull = await generateAgentReport('bull', context);
+
+  console.log('[Gnani Debate] Waiting 5 seconds');
+  await delay(5000);
+
+  // Bear Agent
+  const bear = await generateAgentReport('bear', context);
+
+  console.log('[Gnani Debate] Waiting 5 seconds');
+  await delay(5000);
+
+  // Risk Officer
+  const risk = await generateAgentReport('risk', context);
+
+  console.log('[Gnani Debate] Waiting 5 seconds');
+  await delay(5000);
+
+  // Judge Agent
   const judge = await generateAgentReport('judge', {
     evidence: context,
     reports: { bull, bear, risk },
   });
 
+  console.log('[Gnani Debate] All agents completed successfully');
+
   return {
     status: 'success',
     provider: 'Gnani AI',
     model: GNANI_MODEL,
-    agents: { bull, bear, risk, judge },
+    agents: {
+      bull,
+      bear,
+      risk,
+      judge,
+    },
     generatedAt: new Date().toISOString(),
     disclaimer: 'Educational research only.',
   };
