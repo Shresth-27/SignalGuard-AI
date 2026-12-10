@@ -48,7 +48,7 @@ function MetricCard({ label, value, icon: Icon, color = '#ECEFF4' }) {
       </div>
 
       <p
-        className="mt-2 break-words font-mono text-[16px] font-semibold"
+        className="mt-2 wrap-break-word font-mono text-[16px] font-semibold"
         style={{ color }}
       >
         {value}
@@ -126,9 +126,33 @@ export function SettingsView({
     }
   }, [])
 
-  useEffect(() => {
-    refreshAiStatus()
-  }, [refreshAiStatus])
+ useEffect(() => {
+  let active = true
+
+  fetchAnalysisStatus()
+    .then((response) => {
+      if (active) {
+        setAiStatus(response)
+      }
+    })
+    .catch((error) => {
+      if (active) {
+        setAiStatus(null)
+        setAiError(
+          error.message || 'Analysis API unavailable'
+        )
+      }
+    })
+    .finally(() => {
+      if (active) {
+        setAiLoading(false)
+      }
+    })
+
+  return () => {
+    active = false
+  }
+}, [])
 
   const refreshAll = async () => {
     await Promise.allSettled([

@@ -354,7 +354,7 @@ export function EvidenceExplorerView({
                 )}
               </div>
             ) : (
-              <ul className="max-h-[560px] divide-y divide-[#1F242D] overflow-y-auto">
+              <ul className="max-h-140 divide-y divide-[#1F242D] overflow-y-auto">
 
                 {filteredItems.map(item => {
                   const isSelected =
@@ -469,7 +469,7 @@ export function EvidenceExplorerView({
                     Retrieved Evidence / Excerpt
                   </p>
 
-                  <p className="mt-2 whitespace-pre-wrap break-words rounded border border-[#1F242D] bg-[#0E1116] p-4 text-[13px] leading-relaxed text-[#ECEFF4]">
+                  <p className="mt-2 whitespace-pre-wrap wrap-break-word rounded border border-[#1F242D] bg-[#0E1116] p-4 text-[13px] leading-relaxed text-[#ECEFF4]">
                     {activeItem.excerpt || 'No excerpt available.'}
                   </p>
                 </div>
@@ -499,7 +499,7 @@ export function EvidenceExplorerView({
                         {field.label}
                       </dt>
 
-                      <dd className="mt-2 break-words text-[11px] text-[#ECEFF4]">
+                      <dd className="mt-2 wrap-break-word text-[11px] text-[#ECEFF4]">
                         {field.value}
                       </dd>
                     </div>

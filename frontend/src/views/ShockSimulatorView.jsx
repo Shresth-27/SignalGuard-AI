@@ -385,7 +385,7 @@ export function ShockSimulatorView({
     )
 
   const applyPreset = (key) => {
-    const { label, ...values } = PRESETS[key]
+    const { label: _label, ...values } = PRESETS[key]
 
     setPresetKey(key)
 

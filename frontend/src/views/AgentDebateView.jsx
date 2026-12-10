@@ -386,7 +386,7 @@ export function AgentDebateView({ symbol = 'RELIANCE.NS', bundle }) {
             )}
 
             {report && (
-              <div className="whitespace-pre-wrap break-words rounded border border-[#1F242D] bg-[#0E1116] p-4 text-[13px] leading-relaxed text-[#ECEFF4]">
+              <div className="whitespace-pre-wrap wrap-break-word rounded border border-[#1F242D] bg-[#0E1116] p-4 text-[13px] leading-relaxed text-[#ECEFF4]">
                 {report}
               </div>
             )}
