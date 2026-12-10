@@ -1,166 +1,686 @@
-import { useState } from 'react'
-import { RefreshCw, Server, ShieldCheck } from 'lucide-react'
-import { SkeletonPanel } from '../components/ui/SkeletonPanel'
+import { useState, useEffect, useCallback } from 'react'
+import {
+  RefreshCw,
+  Server,
+  ShieldCheck,
+  Activity,
+  BrainCircuit,
+  Database,
+  Code2,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Terminal,
+  Cpu,
+  Globe,
+} from 'lucide-react'
 
-export function SettingsView({ healthState, onRefreshHealth }) {
+import { SkeletonPanel } from '../components/ui/SkeletonPanel'
+import { fetchAnalysisStatus } from '../services/marketApi'
+
+const PANEL =
+  'rounded-md border border-[#1F242D] bg-[#11141A]'
+
+function StatusBadge({ online, label }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded border px-2 py-1 font-mono text-[10px] ${
+        online
+          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+          : 'border-amber-500/30 bg-amber-500/10 text-amber-400'
+      }`}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      {label}
+    </span>
+  )
+}
+
+function MetricCard({ label, value, icon: Icon, color = '#ECEFF4' }) {
+  return (
+    <div className="rounded border border-[#1F242D] bg-[#0E1116] p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-mono text-[10px] uppercase tracking-wider text-[#667085]">
+          {label}
+        </p>
+
+        <Icon className="h-4 w-4" style={{ color }} />
+      </div>
+
+      <p
+        className="mt-2 break-words font-mono text-[16px] font-semibold"
+        style={{ color }}
+      >
+        {value}
+      </p>
+    </div>
+  )
+}
+
+function InfoRow({ label, value }) {
+  return (
+    <div className="flex flex-wrap justify-between gap-3 border-b border-[#1F242D] py-3 last:border-0">
+      <span className="text-[12px] text-[#9AA4B2]">
+        {label}
+      </span>
+
+      <span className="break-all text-right font-mono text-[12px] text-[#ECEFF4]">
+        {value ?? 'Unavailable'}
+      </span>
+    </div>
+  )
+}
+
+function formatUptime(seconds) {
+  if (!Number.isFinite(seconds)) return 'Unavailable'
+
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const remaining = Math.floor(seconds % 60)
+
+  return `${hours}h ${minutes}m ${remaining}s`
+}
+
+export function SettingsView({
+  healthState,
+  onRefreshHealth,
+}) {
   const [showRawJson, setShowRawJson] = useState(false)
-  const { status, latencyMs, payload, errorMessage, isRefreshing } = healthState
+  const [showAiJson, setShowAiJson] = useState(false)
+
+  const [aiStatus, setAiStatus] = useState(null)
+  const [aiLoading, setAiLoading] = useState(true)
+  const [aiError, setAiError] = useState('')
+
+  const {
+    status,
+    latencyMs,
+    payload,
+    errorMessage,
+    isRefreshing,
+  } = healthState || {}
+
+  const marketService = payload?.marketService
+
+  const backendOnline =
+    status !== 'error' && payload?.status === 'ok'
+
+  const marketOnline =
+    backendOnline && marketService?.status === 'online'
+
+  const geminiConfigured =
+    !aiError && aiStatus?.configured === true
+
+  const refreshAiStatus = useCallback(async () => {
+    setAiLoading(true)
+    setAiError('')
+
+    try {
+      const response = await fetchAnalysisStatus()
+      setAiStatus(response)
+    } catch (error) {
+      setAiStatus(null)
+      setAiError(error.message || 'Analysis API unavailable')
+    } finally {
+      setAiLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    refreshAiStatus()
+  }, [refreshAiStatus])
+
+  const refreshAll = async () => {
+    await Promise.allSettled([
+      Promise.resolve().then(() => onRefreshHealth?.()),
+      refreshAiStatus(),
+    ])
+  }
 
   return (
     <div className="space-y-6">
+
+      {/* Workspace Header */}
+
       <div className="flex flex-col gap-4 border-b border-[#1F242D] pb-5 sm:flex-row sm:items-end sm:justify-between">
+
         <div>
-          <p className="font-mono text-[11px] tracking-wider text-[#10B981] uppercase">
-            Workspace 08 · Diagnostics &amp; Governance
+          <p className="font-mono text-[11px] uppercase tracking-wider text-[#10B981]">
+            Workspace 08 · Diagnostics & Governance
           </p>
+
           <h1 className="mt-1 text-[20px] font-semibold tracking-tight text-[#ECEFF4]">
-            Settings &amp; Project Information
+            System Settings & Diagnostics
           </h1>
+
           <p className="mt-1 max-w-2xl text-[13px] text-[#9AA4B2]">
-            Live backend connectivity diagnostics, environment contract, AI coding assistant disclosure, and research-only compliance notices.
+            Service connectivity, runtime diagnostics,
+            AI configuration, data transparency and
+            project governance.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={onRefreshHealth}
-          disabled={isRefreshing}
-          className="inline-flex h-9 w-fit items-center gap-2 rounded border border-[#2C3340] bg-[#161A22] px-3.5 text-[12px] font-medium text-[#ECEFF4] transition-colors hover:border-[#10B981] disabled:cursor-not-allowed disabled:opacity-60"
+          onClick={refreshAll}
+          disabled={isRefreshing || aiLoading}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded border border-[#2C3340] bg-[#161A22] px-4 text-[12px] font-medium text-[#ECEFF4] transition-colors hover:border-[#10B981] disabled:opacity-50"
         >
           <RefreshCw
-            className={`h-3.5 w-3.5 text-[#10B981] ${isRefreshing ? 'animate-spin' : ''}`}
-            aria-hidden="true"
+            className={`h-4 w-4 text-[#10B981] ${
+              isRefreshing || aiLoading ? 'animate-spin' : ''
+            }`}
           />
-          <span>{isRefreshing ? 'Verifying...' : 'Verify Backend Health'}</span>
+
+          {isRefreshing || aiLoading
+            ? 'Verifying Services...'
+            : 'Refresh All Services'}
         </button>
+
       </div>
 
-      {/* Live backend health section */}
+      {/* System Overview */}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+
+        <MetricCard
+          label="Express Backend"
+          value={backendOnline ? 'ONLINE' : 'UNAVAILABLE'}
+          icon={Server}
+          color={backendOnline ? '#10B981' : '#F59E0B'}
+        />
+
+        <MetricCard
+          label="Market Service"
+          value={marketOnline ? 'ONLINE' : 'UNAVAILABLE'}
+          icon={Database}
+          color={marketOnline ? '#10B981' : '#F59E0B'}
+        />
+
+        <MetricCard
+          label="Gemini Engine"
+          value={
+            aiLoading
+              ? 'CHECKING'
+              : aiError
+                ? 'UNAVAILABLE'
+                : geminiConfigured
+                  ? 'CONFIGURED'
+                  : 'PENDING'
+          }
+          icon={BrainCircuit}
+          color={geminiConfigured ? '#10B981' : '#F59E0B'}
+        />
+
+        <MetricCard
+          label="API Latency"
+          value={
+            backendOnline && Number.isFinite(latencyMs)
+              ? `${latencyMs} ms`
+              : 'N/A'
+          }
+          icon={Activity}
+        />
+
+      </div>
+
+      {/* Backend Diagnostics */}
+
       {isRefreshing && !payload ? (
         <SkeletonPanel rows={4} />
       ) : (
-        <section
-          aria-labelledby="diagnostics-heading"
-          className="rounded-md border border-[#1F242D] bg-[#11141A]"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1F242D] px-4 py-3">
+        <section className={PANEL}>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F242D] px-4 py-3">
+
             <div className="flex items-center gap-2">
-              <Server className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
-              <h2 id="diagnostics-heading" className="text-[13px] font-semibold text-[#ECEFF4]">
-                Express Backend Connectivity (<code className="font-mono text-[#10B981]">/api/health</code>)
+              <Server className="h-4 w-4 text-[#10B981]" />
+
+              <h2 className="text-[13px] font-semibold text-[#ECEFF4]">
+                Express Backend Diagnostics
               </h2>
             </div>
+
+            <StatusBadge
+              online={backendOnline}
+              label={backendOnline ? 'CONNECTED' : 'UNAVAILABLE'}
+            />
+
+          </div>
+
+          <div className="p-4">
+
+            {status === 'error' ? (
+              <div className="rounded border border-red-500/30 bg-red-500/10 p-3 text-[12px] text-red-400">
+                Backend unreachable: {errorMessage}
+              </div>
+            ) : (
+              <div className="grid gap-x-8 md:grid-cols-2">
+
+                <InfoRow
+                  label="Service"
+                  value={payload?.service}
+                />
+
+                <InfoRow
+                  label="Node.js Runtime"
+                  value={payload?.nodeVersion}
+                />
+
+                <InfoRow
+                  label="Backend Port"
+                  value={payload?.port}
+                />
+
+                <InfoRow
+                  label="Host"
+                  value={payload?.host}
+                />
+
+                <InfoRow
+                  label="Backend Phase Metadata"
+                  value={payload?.phase}
+                />
+
+                <InfoRow
+                  label="Server Uptime"
+                  value={formatUptime(payload?.uptimeSeconds)}
+                />
+
+                <InfoRow
+                  label="Health Endpoint"
+                  value="/api/health"
+                />
+
+                <InfoRow
+                  label="Last Verified"
+                  value={payload?.timestamp}
+                />
+
+              </div>
+            )}
 
             <button
               type="button"
               onClick={() => setShowRawJson((prev) => !prev)}
               aria-expanded={showRawJson}
-              className="rounded border border-[#1F242D] bg-[#0E1116] px-2.5 py-1 font-mono text-[11px] text-[#9AA4B2] hover:border-[#2C3340] hover:text-[#ECEFF4]"
+              className="mt-4 flex items-center gap-2 rounded border border-[#2C3340] px-3 py-2 font-mono text-[11px] text-[#9AA4B2] hover:border-[#10B981]"
             >
-              {showRawJson ? 'Hide Payload' : 'Inspect JSON'}
-            </button>
-          </div>
+              <Terminal className="h-3.5 w-3.5" />
 
-          <div className="p-4">
-            {status === 'error' ? (
-              <div className="rounded border border-rose-500/40 bg-rose-500/10 p-3 text-[12px] text-rose-300">
-                Backend unreachable: {errorMessage}
-              </div>
-            ) : (
-              <dl className="grid grid-cols-1 gap-4 text-[12px] sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded border border-[#1F242D] bg-[#0E1116] p-3">
-                  <dt className="font-mono text-[10px] text-[#667085] uppercase">Status</dt>
-                  <dd className="mt-1 font-mono text-[13px] font-medium text-[#10B981]">
-                    {payload?.status === 'ok' ? 'Connected (HTTP 200)' : 'Checking...'}
-                  </dd>
-                </div>
-                <div className="rounded border border-[#1F242D] bg-[#0E1116] p-3">
-                  <dt className="font-mono text-[10px] text-[#667085] uppercase">Round-Trip Latency</dt>
-                  <dd className="mt-1 font-mono text-[13px] text-[#ECEFF4] tabular-nums">
-                    {latencyMs !== null ? `${latencyMs} ms` : '--'}
-                  </dd>
-                </div>
-                <div className="rounded border border-[#1F242D] bg-[#0E1116] p-3">
-                  <dt className="font-mono text-[10px] text-[#667085] uppercase">Runtime / Port</dt>
-                  <dd className="mt-1 font-mono text-[13px] text-[#ECEFF4] tabular-nums">
-                    {payload ? `${payload.nodeVersion} · :${payload.port}` : '--'}
-                  </dd>
-                </div>
-                <div className="rounded border border-[#1F242D] bg-[#0E1116] p-3">
-                  <dt className="font-mono text-[10px] text-[#667085] uppercase">Last Verified</dt>
-                  <dd className="mt-1 truncate font-mono text-[11px] text-[#9AA4B2] tabular-nums">
-                    {payload?.timestamp || '--'}
-                  </dd>
-                </div>
-              </dl>
-            )}
+              {showRawJson ? 'Hide JSON' : 'Inspect Health JSON'}
+            </button>
 
             {showRawJson && payload && (
-              <pre className="mt-4 overflow-x-auto rounded border border-[#1F242D] bg-[#0A0C0F] p-3 font-mono text-[11px] text-[#9AA4B2]">
+              <pre className="mt-3 max-h-96 overflow-auto rounded border border-[#1F242D] bg-[#0A0C0F] p-4 font-mono text-[11px] text-[#10B981]">
                 {JSON.stringify(payload, null, 2)}
               </pre>
             )}
+
           </div>
+
         </section>
       )}
 
-      {/* Project info & disclosures */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section
-          aria-labelledby="project-meta-heading"
-          className="rounded-md border border-[#1F242D] bg-[#11141A] p-4"
-        >
-          <h2 id="project-meta-heading" className="text-[13px] font-semibold text-[#ECEFF4]">
-            Project &amp; AI Assistant Disclosure
-          </h2>
-          <dl className="mt-3 space-y-2.5 border-t border-[#1F242D] pt-3 text-[12px]">
-            <div className="flex justify-between gap-4">
-              <dt className="text-[#667085]">Platform</dt>
-              <dd className="font-medium text-[#ECEFF4]">SignalGuard AI</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-[#667085]">Team</dt>
-              <dd className="font-medium text-[#ECEFF4]">DEVNEXUS</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-[#667085]">Hackathon</dt>
-              <dd className="font-medium text-[#ECEFF4]">PromptWaves</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-[#667085]">Frontend / Backend Ports</dt>
-              <dd className="font-mono text-[#ECEFF4]">5173 / 5000</dd>
-            </div>
-            <div className="border-t border-[#1F242D] pt-2.5 text-[#9AA4B2]">
-              <p className="font-mono text-[10px] text-[#667085] uppercase">
-                AI Coding Assistant Disclosure
-              </p>
-              <p className="mt-1 leading-relaxed">
-                This application foundation and interface were developed with engineering assistance from <strong className="font-medium text-[#ECEFF4]">ChatGPT</strong> and <strong className="font-medium text-[#ECEFF4]">Google Antigravity</strong>, reviewed and maintained by Team DEVNEXUS.
-              </p>
-            </div>
-          </dl>
-        </section>
+      {/* Market Service */}
 
-        <section
-          aria-labelledby="risk-disclosure-heading"
-          className="rounded-md border border-[#1F242D] bg-[#11141A] p-4"
-        >
+      <section className={PANEL}>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F242D] px-4 py-3">
+
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#10B981]" aria-hidden="true" />
-            <h2 id="risk-disclosure-heading" className="text-[13px] font-semibold text-[#ECEFF4]">
-              Educational &amp; Research-Only Risk Disclosure
+            <Database className="h-4 w-4 text-[#10B981]" />
+
+            <h2 className="text-[13px] font-semibold text-[#ECEFF4]">
+              Python Market Data Service
             </h2>
           </div>
-          <div className="mt-3 space-y-2.5 border-t border-[#1F242D] pt-3 text-[12px] leading-relaxed text-[#9AA4B2]">
-            <p>
-              SignalGuard AI is an academic and hackathon research prototype built solely for evaluating multi-agent financial reasoning workflows.
-            </p>
-            <p>
-              Nothing in this interface constitutes financial, investment, legal, or tax advice. The platform does not connect to live brokerage accounts, does not execute real-money trades, and intentionally withholds synthetic market data or fabricated forecasts until official datasets are verified.
-            </p>
+
+          <StatusBadge
+            online={marketOnline}
+            label={marketOnline ? 'ONLINE' : 'UNAVAILABLE'}
+          />
+
+        </div>
+
+        <div className="p-4">
+
+          <div className="grid gap-x-8 md:grid-cols-2">
+
+            <InfoRow
+              label="Service URL"
+              value={marketService?.url}
+            />
+
+            <InfoRow
+              label="Python Runtime"
+              value={marketService?.pythonVersion}
+            />
+
+            <InfoRow
+              label="yfinance Version"
+              value={marketService?.yfinanceVersion}
+            />
+
+            <InfoRow
+              label="Exchange"
+              value={marketService?.marketStatus?.exchangeGroup}
+            />
+
+            <InfoRow
+              label="Reported Market Session"
+              value={marketService?.marketStatus?.state}
+            />
+
+            <InfoRow
+              label="Data Freshness"
+              value={
+                marketService?.isDelayed === true
+                  ? 'Delayed / Not Real-Time'
+                  : 'Not Verified'
+              }
+            />
+
           </div>
+
+          <div className="mt-4 flex items-start gap-2 rounded border border-amber-500/25 bg-amber-500/5 p-3">
+
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+
+            <p className="text-[11px] leading-relaxed text-[#9AA4B2]">
+              Market data is provided through Yahoo Finance
+              using yfinance. Data may be delayed.
+              Exchange holidays are not automatically
+              detected by the session-status model.
+            </p>
+
+          </div>
+
+        </div>
+
+      </section>
+
+      {/* Gemini Diagnostics */}
+
+      <section className={PANEL}>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1F242D] px-4 py-3">
+
+          <div className="flex items-center gap-2">
+
+            <BrainCircuit className="h-4 w-4 text-[#10B981]" />
+
+            <h2 className="text-[13px] font-semibold text-[#ECEFF4]">
+              Gemini Multi-Agent Engine
+            </h2>
+
+          </div>
+
+          <StatusBadge
+            online={geminiConfigured && !aiLoading}
+            label={
+              aiLoading
+                ? 'CHECKING'
+                : aiError
+                  ? 'UNAVAILABLE'
+                  : geminiConfigured
+                    ? 'CONFIGURED'
+                    : 'ACCESS PENDING'
+            }
+          />
+
+        </div>
+
+        <div className="space-y-4 p-4">
+
+          {aiError && (
+            <div className="rounded border border-red-500/30 bg-red-500/10 p-3 text-[12px] text-red-400">
+              {aiError}
+            </div>
+          )}
+
+          <div className="grid gap-x-8 md:grid-cols-2">
+
+            <InfoRow
+              label="AI Provider"
+              value={aiStatus?.provider}
+            />
+
+            <InfoRow
+              label="Analysis Endpoint"
+              value="/api/analysis/status"
+            />
+
+            <InfoRow
+              label="API Configuration"
+              value={
+                aiLoading
+                  ? 'Checking...'
+                  : aiError
+                    ? 'Unavailable'
+                    : geminiConfigured
+                      ? 'Configured'
+                      : 'Pending authorized access'
+              }
+            />
+
+            <InfoRow
+              label="Registered Agents"
+              value={aiStatus?.agents?.length ?? 'N/A'}
+            />
+
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+
+            {(aiStatus?.agents || []).map((agent) => (
+
+              <div
+                key={agent}
+                className="rounded border border-[#1F242D] bg-[#0E1116] p-4"
+              >
+
+                <Cpu className="h-5 w-5 text-[#10B981]" />
+
+                <p className="mt-3 text-[13px] font-semibold text-[#ECEFF4]">
+                  {agent}
+                </p>
+
+                <p className="mt-1 font-mono text-[10px] text-[#9AA4B2]">
+                  ROLE REGISTERED
+                </p>
+
+              </div>
+
+            ))}
+
+          </div>
+
+          {!geminiConfigured && !aiLoading && !aiError && (
+            <div className="flex items-start gap-3 rounded border border-amber-500/30 bg-amber-500/5 p-4">
+
+              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+
+              <div>
+
+                <p className="text-[12px] font-semibold text-amber-400">
+                  Authorized Gemini Access Pending
+                </p>
+
+                <p className="mt-1 text-[11px] leading-relaxed text-[#9AA4B2]">
+                  Agent roles are registered, but live AI
+                  generation requires authorized API access.
+                  The application does not fabricate AI
+                  responses when the provider is unavailable.
+                </p>
+
+              </div>
+
+            </div>
+          )}
+
+          {geminiConfigured && !aiLoading && (
+            <p className="text-[11px] text-[#9AA4B2]">
+              API configuration detected. Successful model
+              execution must be verified separately.
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowAiJson((prev) => !prev)}
+            aria-expanded={showAiJson}
+            className="flex items-center gap-2 rounded border border-[#2C3340] px-3 py-2 font-mono text-[11px] text-[#9AA4B2] hover:border-[#10B981]"
+          >
+            <Terminal className="h-3.5 w-3.5" />
+
+            {showAiJson ? 'Hide JSON' : 'Inspect AI Status JSON'}
+          </button>
+
+          {showAiJson && aiStatus && (
+            <pre className="max-h-96 overflow-auto rounded border border-[#1F242D] bg-[#0A0C0F] p-4 font-mono text-[11px] text-[#10B981]">
+              {JSON.stringify(aiStatus, null, 2)}
+            </pre>
+          )}
+
+        </div>
+
+      </section>
+
+      {/* Project Architecture */}
+
+      <section className={`${PANEL} p-4`}>
+
+        <h2 className="flex items-center gap-2 text-[13px] font-semibold text-[#ECEFF4]">
+          <Code2 className="h-4 w-4 text-[#10B981]" />
+          System Architecture
+        </h2>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+
+          {[
+            ['Frontend', 'React · Vite · Tailwind CSS', Globe],
+            ['API Gateway', 'Node.js · Express', Server],
+            ['Market Engine', 'Python · FastAPI · yfinance', Database],
+            ['AI Reasoning', 'Google Gemini · Multi-Agent', BrainCircuit],
+          ].map(([name, stack, Icon]) => (
+
+            <div
+              key={name}
+              className="rounded border border-[#1F242D] bg-[#0E1116] p-4"
+            >
+
+              <Icon className="h-5 w-5 text-[#10B981]" />
+
+              <p className="mt-3 text-[13px] font-semibold text-[#ECEFF4]">
+                {name}
+              </p>
+
+              <p className="mt-1 text-[11px] text-[#9AA4B2]">
+                {stack}
+              </p>
+
+            </div>
+
+          ))}
+
+        </div>
+
+      </section>
+
+      {/* Project Information */}
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+
+        <section className={`${PANEL} p-4`}>
+
+          <h2 className="flex items-center gap-2 text-[13px] font-semibold text-[#ECEFF4]">
+            <Code2 className="h-4 w-4 text-[#10B981]" />
+            Project Information
+          </h2>
+
+          <div className="mt-3">
+
+            <InfoRow label="Platform" value="SignalGuard AI" />
+
+            <InfoRow label="Team" value="DEVNEXUS" />
+
+            <InfoRow label="Hackathon" value="PromptWaves" />
+
+            <InfoRow
+              label="Development Ports"
+              value="5173 / 5000 / 8000"
+            />
+
+            <InfoRow
+              label="Project Type"
+              value="Academic Research Prototype"
+            />
+
+          </div>
+
+          <div className="mt-4 rounded border border-[#1F242D] bg-[#0E1116] p-3">
+
+            <p className="font-mono text-[10px] uppercase text-[#10B981]">
+              AI Coding Assistant Disclosure
+            </p>
+
+            <p className="mt-2 text-[12px] leading-relaxed text-[#9AA4B2]">
+              Developed with engineering assistance from
+              ChatGPT and Google Antigravity, reviewed
+              and maintained by Team DEVNEXUS.
+            </p>
+
+          </div>
+
         </section>
+
+        {/* Governance */}
+
+        <section className={`${PANEL} p-4`}>
+
+          <h2 className="flex items-center gap-2 text-[13px] font-semibold text-[#ECEFF4]">
+            <ShieldCheck className="h-4 w-4 text-[#10B981]" />
+            Research Governance & Disclosures
+          </h2>
+
+          <div className="mt-4 space-y-3">
+
+            {[
+              'Educational and academic research only.',
+              'No real-money trading or brokerage execution.',
+              'No personalized investment recommendations.',
+              'Historical market data may be delayed.',
+              'Hypothetical simulations are not calibrated forecasts.',
+              'AI credentials must remain server-side.',
+              'AI-generated conclusions require independent verification.',
+            ].map((item) => (
+
+              <div
+                key={item}
+                className="flex items-start gap-2 rounded border border-[#1F242D] bg-[#0E1116] p-3"
+              >
+
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
+
+                <span className="text-[12px] leading-relaxed text-[#9AA4B2]">
+                  {item}
+                </span>
+
+              </div>
+
+            ))}
+
+          </div>
+
+        </section>
+
       </div>
+
+      <p className="text-center font-mono text-[10px] tracking-wider text-[#667085]">
+        SIGNALGUARD AI · DEVNEXUS · SYSTEM DIAGNOSTICS & GOVERNANCE
+      </p>
+
     </div>
   )
 }

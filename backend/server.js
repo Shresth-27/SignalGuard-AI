@@ -74,7 +74,7 @@ app.get('/api/health', async (req, res) => {
     service: 'SignalGuard AI Backend',
     team: 'DEVNEXUS',
     hackathon: 'PromptWaves',
-    phase: 'phase-3-ai-integration',
+    phase: 'phase-9-system-diagnostics',
     port: PORT,
     host: HOST,
     nodeVersion: process.version,
