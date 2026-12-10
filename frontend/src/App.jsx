@@ -267,7 +267,13 @@ case 'forecasts':
     />
   )
       case 'evidence':
-        return <EvidenceExplorerView />
+  return (
+    <EvidenceExplorerView
+      symbol={symbol}
+      bundle={bundle}
+      onRefresh={handleRefreshMarket}
+    />
+  )
       case 'manipulation':
         return <ManipulationCenterView />
       case 'portfolio':
