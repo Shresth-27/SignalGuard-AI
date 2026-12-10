@@ -9,11 +9,15 @@ const { MARKET_SERVICE_URL } = require('./market');
 
 const router = express.Router();
 
+let activeDebate = false;
+let lastDebateAt = 0;
+
 router.get('/analysis/status', (req, res) => {
   res.json({
     status: 'ok',
-    provider: 'Google Gemini',
-    configured: Boolean(process.env.GEMINI_API_KEY),
+    provider: 'Gnani AI',
+    model: 'evon-v3.5',
+    configured: Boolean(process.env.GNANI_API_KEY),
     agents: [
       'Bull Agent',
       'Bear Agent',
@@ -24,10 +28,13 @@ router.get('/analysis/status', (req, res) => {
 });
 
 router.post('/analysis/debate', async (req, res) => {
+  let acquired = false;
+
   try {
     const {
       symbol = '',
       eventTitle = '',
+      eventType = '',
       horizon = '30D',
       notes = '',
     } = req.body || {};
@@ -49,13 +56,26 @@ router.post('/analysis/debate', async (req, res) => {
       });
     }
 
-    if (!process.env.GEMINI_API_KEY) {
+    if (!process.env.GNANI_API_KEY) {
       return res.status(503).json({
         status: 'error',
-        code: 'GEMINI_NOT_CONFIGURED',
-        message: 'Authorized Gemini API access is pending.',
+        code: 'GNANI_NOT_CONFIGURED',
+        message: 'Gnani AI access is not configured.',
       });
     }
+
+    // Basic protection against repeated API requests
+    if (activeDebate || Date.now() - lastDebateAt < 30000) {
+      return res.status(429).json({
+        status: 'error',
+        code: 'DEBATE_RATE_LIMIT',
+        message: 'Please wait before starting another debate.',
+      });
+    }
+
+    activeDebate = true;
+    acquired = true;
+    lastDebateAt = Date.now();
 
     const params = new URLSearchParams({
       symbol: cleanSymbol,
@@ -64,22 +84,32 @@ router.post('/analysis/debate', async (req, res) => {
     const response = await fetch(
       `${MARKET_SERVICE_URL}/market/evidence?${params}`,
       {
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(30000),
       }
     );
 
     if (!response.ok) {
       return res.status(502).json({
         status: 'error',
+        code: 'EVIDENCE_UNAVAILABLE',
         message: 'Unable to retrieve market evidence.',
       });
     }
 
     const evidence = await response.json();
 
+    if (!evidence || evidence.status === 'error') {
+      return res.status(502).json({
+        status: 'error',
+        code: 'EVIDENCE_UNAVAILABLE',
+        message: 'Valid market evidence is unavailable.',
+      });
+    }
+
     const context = {
       symbol: cleanSymbol,
       eventTitle: cleanTitle,
+      eventType: String(eventType).slice(0, 80),
       horizon: String(horizon).slice(0, 24),
       notes: String(notes).slice(0, 800),
       evidence,
@@ -90,19 +120,30 @@ router.post('/analysis/debate', async (req, res) => {
     return res.json({
       ...result,
       runId: `AI-${crypto.randomUUID()}`,
+      provider: 'Gnani AI',
+      model: 'evon-v3.5',
       symbol: cleanSymbol,
       eventTitle: cleanTitle,
+      eventType: context.eventType,
       horizon: context.horizon,
     });
 
   } catch (error) {
-    console.error('[Analysis Error]', error.code || error.name);
+    console.error(
+      '[Gnani Analysis Error]',
+      error.code || error.name
+    );
 
     return res.status(error.status || 500).json({
       status: 'error',
       code: error.code || 'ANALYSIS_FAILED',
       message: 'Research analysis could not be completed.',
     });
+
+  } finally {
+    if (acquired) {
+      activeDebate = false;
+    }
   }
 });
 
