@@ -1,202 +1,109 @@
 # SignalGuard AI
 
-### Multi-Agent Financial Research & Risk Intelligence Platform
+### Less Noise. More Evidence. Smarter Research.
 
-![Project](https://img.shields.io/badge/Project-SignalGuard_AI-10B981)
-![Team](https://img.shields.io/badge/Team-DEVNEXUS-blue)
-![Hackathon](https://img.shields.io/badge/Hackathon-PromptWaves-orange)
-![Status](https://img.shields.io/badge/Status-Research_Prototype-green)
-![AI](https://img.shields.io/badge/Gemini-Access_Pending-yellow)
+**Team DEVNEXUS | PromptWaves Hackathon 2026**
 
-**Team:** DEVNEXUS  
-**Event:** PromptWaves Hackathon  
-**Development Stage:** Phase 10 — Final Integration  
-**Project Type:** Educational Financial Research Prototype
+![Status](https://img.shields.io/badge/Status-Deployed-success)
+![AI](https://img.shields.io/badge/AI-Gnani%20Evon%20v3.5-blue)
+![Frontend](https://img.shields.io/badge/Frontend-React-61DAFB)
+![Backend](https://img.shields.io/badge/Backend-Node.js-339933)
+![Python](https://img.shields.io/badge/Market%20Service-FastAPI-009688)
 
----
+## Live Deployment
 
-## Project Overview
+- Website: https://signalguard-ai-nu.vercel.app
+- GitHub: https://github.com/Shresth-27/SignalGuard-AI
+- Market Service: https://signalguard-market-service.onrender.com
 
-SignalGuard AI is a financial research and risk intelligence platform designed to make market research more transparent, structured, explainable, and evidence-driven.
+## Overview
 
-The platform combines market data retrieval, multi-agent AI architecture, statistical simulations, market anomaly detection, hypothetical portfolio analysis, and macroeconomic stress testing within a unified research workspace.
+SignalGuard AI is an evidence-driven financial research and market intelligence platform designed to reduce information noise, identify market risks, and improve research transparency through multi-agent artificial intelligence.
 
-Unlike conventional financial dashboards, SignalGuard AI emphasizes evidence traceability, uncertainty awareness, research governance, and transparent system diagnostics.
-
-The platform is intended exclusively for educational and academic research.
-
----
+The platform combines market data, financial news, historical volatility, evidence retrieval, adversarial AI research, and educational risk simulations within a unified dashboard.
 
 ## Problem Statement
 
-Financial research often involves fragmented information, conflicting interpretations, market uncertainty, and insufficient transparency behind analytical conclusions.
+Financial information is often fragmented, contradictory, delayed, or influenced by misleading narratives. Users may struggle to distinguish reliable evidence from speculation.
 
-Individual research tools may provide market data without explaining its limitations, while AI-generated analysis may introduce unsupported claims.
-
-SignalGuard AI addresses these challenges through:
-
-- Structured financial research workflows.
-- Source-linked market evidence.
-- Multiple analytical perspectives.
-- Statistical uncertainty analysis.
-- Hypothetical risk simulations.
-- Transparent system and AI availability reporting.
-
----
+SignalGuard AI addresses this challenge by organizing market evidence, generating contrasting AI research perspectives, highlighting uncertainty, and providing transparent source references.
 
 ## Key Features
 
-### 1. Company Research Workspace
+- Company research dashboard
+- Historical price and volume visualization
+- Financial news and evidence retrieval
+- Multi-agent AI research engine
+- Bull, Bear, Risk Officer and Judge agents
+- Judge-controlled market event analysis
+- Evidence IDs and original source references
+- Market anomaly detection
+- Information verification workspace
+- Paper portfolio and risk management sandbox
+- Market shock simulation
+- Historical volatility analysis
+- System diagnostics and governance dashboard
+- Responsive professional user interface
 
-- Indian equity research using NSE/BSE symbols.
-- Historical market price retrieval.
-- Interactive price and volume charts.
-- Company information and market statistics.
-- Market data source attribution.
-- Data freshness and market session indicators.
+## Multi-Agent AI Architecture
 
-### 2. Multi-Agent AI Debate Architecture
+SignalGuard AI integrates Gnani AI using the Evon v3.5 language model.
 
-The platform implements an orchestration architecture for four specialized analytical agents:
+### Bull Agent
 
-| Agent | Responsibility |
-|---|---|
-| Bull Agent | Examines positive evidence and growth opportunities |
-| Bear Agent | Examines negative evidence and downside concerns |
-| Risk Officer | Evaluates uncertainty, volatility, and risk exposure |
-| Judge Agent | Synthesizes competing analytical perspectives |
+Identifies positive business factors, growth opportunities and constructive evidence.
 
-The Gemini integration layer is implemented, but live AI generation requires authorized API access.
+### Bear Agent
 
-The application does not fabricate AI responses when the provider is unavailable.
+Examines adverse scenarios, negative evidence and weaknesses in the constructive thesis.
 
-### 3. Forecast & Statistical Simulation
+### Risk Officer
 
-- Historical market data analysis.
-- Statistical scenario modeling.
-- Uncertainty visualization.
-- Hypothetical future outcome exploration.
-- Research-oriented analytical charts.
+Evaluates volatility, uncertainty, data quality and potential downside risks.
 
-Simulation results are illustrative and are not guaranteed market predictions.
+### Judge Agent
 
-### 4. Evidence Explorer
+Synthesizes the Bull, Bear and Risk Officer reports into a balanced educational research summary.
 
-- Structured market evidence retrieval.
-- Source-linked research records.
-- Evidence identifiers and metadata.
-- Research transparency and traceability.
-- Data freshness information.
+Agents execute sequentially to reduce concurrent API rate-limit errors.
 
-### 5. Market Anomaly Detection Center
-
-- Historical price and volume analysis.
-- Unusual market activity indicators.
-- Research-oriented anomaly detection.
-- Evidence verification workflows.
-
-Anomaly indicators are research signals, not proof of market manipulation or illegal activity.
-
-### 6. Paper Portfolio Sandbox
-
-- Hypothetical portfolio management.
-- Virtual capital analysis.
-- Portfolio exposure visualization.
-- Educational risk assessment.
-- Simulated portfolio performance.
-
-No real-money transactions or brokerage execution are supported.
-
-### 7. Market Shock Simulator
-
-An interactive stress-testing workspace for exploring hypothetical macroeconomic scenarios.
-
-Supported scenario presets include:
-
-- Market Crash
-- Interest Rate Shock
-- Liquidity Crunch
-- Oil Shock
-- Volatility Shock
-- Neutral Scenario
-
-The simulator provides:
-
-- Historical volatility context.
-- Combined scenario impact.
-- Hypothetical stressed capital.
-- Capital change calculations.
-- Rule-based severity classification.
-- Individual shock contribution charts.
-
-Scenario sensitivities are illustrative assumptions, not calibrated company forecasts.
-
-### 8. System Settings & Diagnostics
-
-- Express backend connectivity.
-- Python market service connectivity.
-- Gemini configuration status.
-- API latency monitoring.
-- Runtime version information.
-- Server uptime.
-- Raw JSON inspection.
-- System architecture overview.
-- Research governance and disclosures.
-
----
+Reports include evidence references, source URLs, limitations and generation timestamps.
 
 ## System Architecture
 
-```mermaid
-flowchart TD
-    A[Research User] --> B[React Research Workspace]
-    B --> C[Node.js Express API Gateway]
-    C --> D[Python FastAPI Market Service]
-    D --> E[Yahoo Finance via yfinance]
-    C --> F[Gemini Multi-Agent Engine]
-    F --> G[Bull Agent]
-    F --> H[Bear Agent]
-    F --> I[Risk Officer]
-    G --> J[Judge Agent]
-    H --> J
-    I --> J
-    J --> C
-    C --> B
-```
-
-### Architecture Layers
-
-| Layer | Technology | Responsibility |
-|---|---|---|
-| Frontend | React, Vite, Tailwind CSS | Interactive research workspace |
-| API Gateway | Node.js, Express | API communication and orchestration |
-| Market Engine | Python, FastAPI, yfinance | Market data retrieval and processing |
-| AI Reasoning | Google Gemini | Multi-agent research architecture |
-| Visualization | Recharts | Analytical charts and simulations |
-
----
+    User
+      |
+      v
+    React Frontend (Vercel)
+      |
+      v
+    Node.js + Express Backend (Render)
+      |
+      +----> Gnani AI / Evon v3.5
+      |
+      +----> Python FastAPI Market Service (Render)
+                   |
+                   v
+             Yahoo Finance / yfinance
 
 ## Technology Stack
 
 ### Frontend
 
-- React
-- Vite
+- React.js
 - JavaScript
+- HTML5
+- CSS3
 - Tailwind CSS
-- Framer Motion
+- Vite
 - Lucide React
-- Axios
 - Recharts
-- Sonner
 
 ### Backend
 
 - Node.js
 - Express.js
-- CORS
-- dotenv
-- Nodemon
+- REST APIs
 
 ### Market Data Service
 
@@ -209,287 +116,134 @@ flowchart TD
 
 ### Artificial Intelligence
 
-- Google Gemini API
-- Google GenAI SDK
-- Multi-Agent Orchestration
-- Evidence-Grounded Prompt Architecture
+- Gnani AI
+- Evon v3.5
+- Evidence-grounded prompting
+- Multi-agent research orchestration
 
-### Development Tools
+### Deployment
 
-- Visual Studio Code
-- Git
+- Vercel
+- Render
 - GitHub
-- Postman
-- npm
 
----
+## Data Sources
+
+- Yahoo Finance through yfinance
+- Historical market price and volume data
+- Financial news and associated publisher URLs
+- Calculated historical volatility and market indicators
+
+Market data may be delayed or end-of-day and should not be treated as a real-time trading feed.
 
 ## Repository Structure
 
-```text
-SignalGuard-AI/
-├── backend/
-│   ├── routes/
-│   ├── services/
-│   ├── .env.example
-│   ├── package.json
-│   └── server.js
-│
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── services/
-│   │   ├── views/
-│   │   └── App.jsx
-│   ├── .env.example
-│   ├── package.json
-│   └── vite.config.js
-│
-├── market-service/
-│   ├── main.py
-│   └── .env.example
-│
-├── dataset/
-├── docs/
-├── .env.example
-├── .gitignore
-└── README.md
-```
+    SignalGuard-AI/
+    ├── frontend/
+    ├── backend/
+    │   ├── routes/
+    │   ├── services/
+    │   └── server.js
+    ├── market-service/
+    ├── dataset/
+    ├── docs/
+    ├── .env.example
+    ├── .gitignore
+    └── README.md
 
-The directory tree represents the primary application structure and is not an exhaustive file listing.
+## Local Installation
 
----
+Clone the repository:
 
-## Getting Started
+    git clone https://github.com/Shresth-27/SignalGuard-AI.git
+    cd SignalGuard-AI
 
-### Prerequisites
+### Python Market Service
 
-- Node.js 22.15.0 or compatible version
-- npm
-- Python
-- Git
-- Internet connectivity for market data retrieval
+    cd market-service
+    python -m venv .venv
+    .venv\Scripts\activate
+    pip install -r requirements.txt
+    python -m uvicorn main:app --host 127.0.0.1 --port 8000
 
-### 1. Clone the Repository
+### Node.js Backend
 
-```bash
-git clone https://github.com/Shresth-27/SignalGuard-AI.git
-cd SignalGuard-AI
-```
+Open another terminal from the project root:
 
-To access the Phase 10 integrated version:
+    cd backend
+    npm install
+    npm run dev
 
-```bash
-git checkout phase-10-final-integration
-```
+### React Frontend
 
-### 2. Start the Python Market Service
+Open another terminal from the project root:
 
-Open a terminal from the project root.
+    cd frontend
+    npm install
+    npm run dev
 
-```powershell
-cd market-service
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install fastapi uvicorn yfinance pandas cachetools
-.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
-```
+## Environment Variables
 
-Market service:
+Configure the relevant environment variables using the repository's environment examples.
 
-```text
-http://127.0.0.1:8000
-```
+- GNANI_API_KEY
+- MARKET_SERVICE_URL
+- VITE_API_BASE_URL
 
-### 3. Start the Express Backend
+An authorized Gnani API key is required for AI report generation.
 
-Open a separate terminal from the project root.
+Never commit API keys, passwords or private environment files to GitHub.
 
-```powershell
-cd backend
-npm install
-npm run dev
-```
+## Research Integrity and Safety
 
-Backend URL:
-
-```text
-http://localhost:5000
-```
-
-Health endpoint:
-
-```text
-http://localhost:5000/api/health
-```
-
-### 4. Start the Frontend
-
-Open another terminal from the project root.
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-Open the application:
-
-```text
-http://localhost:5173
-```
-
-Keep all three services running during local development.
-
----
-
-## Environment Configuration
-
-Use the provided `.env.example` files as configuration templates.
-
-Gemini configuration belongs exclusively on the backend.
-
-```env
-GEMINI_API_KEY=your_authorized_api_key
-GEMINI_MODEL=gemini-2.5-flash
-```
-
-Never expose API credentials in frontend code, screenshots, public repositories, or documentation.
-
-Authorized Gemini API access is required to enable live AI generation.
-
----
-
-## API Overview
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | /api/health | Backend and service diagnostics |
-| GET | /api/analysis/status | AI provider configuration status |
-| GET | /api/evidence/retrieve | Structured market evidence |
-| POST | /api/analysis/event-context | Prepare market event context |
-| POST | /api/analysis/debate | Multi-agent analysis orchestration |
-
----
-
-## Development Roadmap
-
-| Phase | Milestone | Status |
-|---|---|---|
-| 1 | Foundation and frontend workspace | Implemented |
-| 2 | Market data integration | Implemented |
-| 3 | Multi-agent AI integration architecture | Access pending |
-| 4 | Statistical simulation | Implemented |
-| 5 | Evidence Explorer | Implemented |
-| 6 | Market anomaly detection | Implemented |
-| 7 | Paper portfolio sandbox | Implemented |
-| 8 | Market shock simulator | Implemented |
-| 9 | System diagnostics and governance | Implemented |
-| 10 | Final integration and frontend refinements | Implemented |
-| 11 | Documentation and final submission | In progress |
-
----
-
-## Verification Status
-
-- Frontend production build completed successfully.
-- Backend JavaScript syntax checks passed.
-- Express backend connectivity verified locally.
-- Python market service connectivity verified locally.
-- Market shock simulation output demonstrated.
-- System diagnostics and JSON inspection demonstrated.
-- Phase-wise Git branches and backup tags maintained.
-- Live Gemini response generation remains pending authorized access and end-to-end testing.
-
----
-
-## Market Data Transparency
-
-Market data is retrieved from Yahoo Finance through the yfinance Python library.
-
-Important limitations:
-
-- Market data may be delayed.
-- Historical prices are not guaranteed to be real-time.
-- Exchange holidays are not automatically detected by the current session-status model.
-- External data availability depends on the provider.
-- Historical performance does not guarantee future outcomes.
-
----
-
-## Research Governance & Safety
-
-SignalGuard AI follows the following research principles:
-
-- Educational and academic research only.
-- No real-money trading.
-- No brokerage execution.
-- No personalized investment recommendations.
-- No fabricated AI responses when the provider is unavailable.
-- Transparent market data source attribution.
-- Hypothetical simulations are clearly identified.
-- AI-generated conclusions require independent verification.
-- Sensitive credentials must remain server-side.
-
----
+- Evidence-based research prompts
+- Source URL transparency
+- Uncertainty disclosure
+- Delayed market data warnings
+- Educational simulations
+- No real-money trade execution
+- No personalized investment recommendations
+- Instructions to treat retrieved evidence as untrusted data
 
 ## Current Limitations
 
-- Authorized Gemini API access is pending.
-- Live multi-agent generation requires end-to-end verification.
-- Market data is delayed rather than an exchange-certified real-time feed.
-- Statistical models and shock sensitivities are illustrative.
-- Market anomaly indicators do not establish manipulation.
-- The application is an academic prototype, not a production financial advisory platform.
+- Market data is not guaranteed to be real-time.
+- Company profile information may occasionally be unavailable.
+- AI-generated claims and citations require independent verification.
+- API rate limits may affect response times.
+- Free hosting instances may experience cold-start delays.
+- Round 2 cross-examination remains planned.
+- Forecast calibration and manipulation resistance require further evaluation.
 
----
+## Future Scope
 
-## Future Enhancements
+- Multi-round adversarial cross-examination
+- Automated claim-to-source verification
+- Improved probabilistic forecasting and calibration
+- Advanced misinformation detection
+- Additional authorized financial data integrations
+- Improved caching and request management
 
-- Authorized Gemini activation and comprehensive AI testing.
-- Advanced multi-agent cross-examination.
-- Automated evidence citation validation.
-- Exchange holiday calendar integration.
-- Improved statistical model validation.
-- Persistent research history.
-- Authentication and API rate limiting.
-- Production deployment and monitoring.
+## AI Development Disclosure
 
----
+AI coding assistants were used during development for architecture planning, code generation, debugging, documentation and interface refinement.
+
+The team integrated, deployed and tested the application.
 
 ## Team DEVNEXUS
 
-Developed for the PromptWaves Hackathon.
+- Shresth Chourasiya
+- Niraj Patil
+- Uday Singh Chauhan
 
-| Team Member | GitHub |
-|---|---|
-| Shresth Chourasiya | [Shresth-27](https://github.com/Shresth-27) |
-| Niraj Patil | [Niraj-patil-07](https://github.com/Niraj-patil-07) |
-| Uday | [uday15127](https://github.com/uday15127) |
-
----
-
-## AI Coding Assistant Disclosure
-
-SignalGuard AI was developed with engineering assistance from ChatGPT and Google Antigravity for project scaffolding, implementation support, debugging, interface development, and documentation.
-
-Team DEVNEXUS is responsible for reviewing, testing, maintaining, and presenting the project.
-
----
+Developed for PromptWaves Hackathon 2026.
 
 ## Disclaimer
 
-SignalGuard AI is an educational financial research prototype.
+SignalGuard AI is an educational financial research prototype. It does not provide investment advice, guarantee prediction accuracy or execute real-money trades.
 
-The platform does not provide investment advice, guaranteed financial predictions, or real-money trading services. All research outputs and hypothetical simulations require independent verification.
+All AI-generated information should be independently verified against original sources.
 
 ---
 
-<div align="center">
-
-**SignalGuard AI**
-
-Evidence-Driven Research | Transparent Intelligence | Risk Awareness
-
-**Built by Team DEVNEXUS for PromptWaves**
-
-</div>
+**SignalGuard AI — Less Noise. More Evidence. Smarter Research.**
