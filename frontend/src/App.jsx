@@ -285,7 +285,13 @@ case 'forecasts':
     />
   )
       case 'portfolio':
-        return <PaperPortfolioView />
+  return (
+    <PaperPortfolioView
+      symbol={symbol}
+      bundle={bundle}
+      onRefresh={handleRefreshMarket}
+    />
+  )
       case 'simulator':
         return <ShockSimulatorView />
       case 'settings':
