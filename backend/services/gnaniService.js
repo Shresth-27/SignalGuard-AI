@@ -4,7 +4,7 @@ const GNANI_API_URL =
 const GNANI_MODEL = "evon-v3.5";
 
 async function generateGnaniResponse(systemPrompt, context) {
-  const apiKey = process.env.GNANI_API_KEY;
+  const apiKey = process.env.GNANI_API_KEY?.trim();
 
   if (!apiKey) {
     const error = new Error("Gnani API key is not configured.");
@@ -39,14 +39,33 @@ async function generateGnaniResponse(systemPrompt, context) {
       ],
 
       reasoning_effort: "none",
-      temperature: 0.3,
-      max_tokens: 2048,
     }),
 
     signal: AbortSignal.timeout(60000),
   });
 
+  const rawBody = await response.text();
+
+  let data;
+
+  try {
+    data = JSON.parse(rawBody);
+  } catch {
+    data = {};
+  }
+
   if (!response.ok) {
+    console.error("[Gnani HTTP Status]", response.status);
+
+    const providerCode = data.error?.code || data.code;
+
+    if (
+      typeof providerCode === "string" &&
+      /^[A-Z0-9_-]{1,64}$/i.test(providerCode)
+    ) {
+      console.error("[Gnani Error Code]", providerCode);
+    }
+
     const error = new Error(
       `Gnani API request failed: ${response.status}`
     );
@@ -56,15 +75,23 @@ async function generateGnaniResponse(systemPrompt, context) {
     throw error;
   }
 
-  const data = await response.json();
-
   const content = data.choices?.[0]?.message?.content;
 
-  if (!content || !content.trim()) {
-    throw new Error("Gnani returned an empty response.");
+  if (typeof content !== "string" || !content.trim()) {
+    console.error(
+      "[Gnani Empty Response]",
+      data.choices?.[0]?.finish_reason || "unknown"
+    );
+
+    const error = new Error("Gnani returned an empty response.");
+    error.code = "GNANI_EMPTY_RESPONSE";
+    error.status = 502;
+    throw error;
   }
 
-  return content;
+  console.log("[Gnani] Response generated successfully.");
+
+  return content.trim();
 }
 
 module.exports = {
