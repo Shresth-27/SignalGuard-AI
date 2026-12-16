@@ -7,7 +7,7 @@ const MARKET_SERVICE_URL = (
   process.env.MARKET_SERVICE_URL || 'http://127.0.0.1:8000'
 ).replace(/\/$/, '');
 
-const REQUEST_TIMEOUT_MS = 15000;
+const REQUEST_TIMEOUT_MS = Number(process.env.MARKET_REQUEST_TIMEOUT_MS) || 40000;
 
 /**
  * Proxies a GET request to the local Python market-data service with clean error mapping.
@@ -62,6 +62,7 @@ async function callMarketService(pathWithQuery) {
 
 function sendRouteError(res, err) {
   const status = err.status || 500;
+  res.set('Cache-Control', 'no-store');
   res.status(status).json({
     status: 'error',
     code: err.code || 'INTERNAL_ERROR',

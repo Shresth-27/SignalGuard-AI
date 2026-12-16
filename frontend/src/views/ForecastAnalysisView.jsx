@@ -581,7 +581,7 @@ export function ForecastAnalysisView({
 
                   <tr>
                     <td className="p-3 text-[#ECEFF4]">
-                      Gemini forecast calibration
+                      Gnani AI forecast calibration
                     </td>
                     <td className="p-3 text-[#667085]">
                       N/A

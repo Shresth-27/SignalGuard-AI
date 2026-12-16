@@ -12,12 +12,17 @@ const router = express.Router();
 let activeDebate = false;
 let lastDebateAt = 0;
 
+function isGnaniConfigured() {
+  return Boolean(process.env.GNANI_API_KEY && process.env.GNANI_API_KEY.trim());
+}
+
 router.get('/analysis/status', (req, res) => {
+  res.set('Cache-Control', 'no-store');
   res.json({
     status: 'ok',
     provider: 'Gnani AI',
     model: 'evon-v3.5',
-    configured: Boolean(process.env.GNANI_API_KEY),
+    configured: isGnaniConfigured(),
     agents: [
       'Bull Agent',
       'Bear Agent',
@@ -56,11 +61,11 @@ router.post('/analysis/debate', async (req, res) => {
       });
     }
 
-    if (!process.env.GNANI_API_KEY) {
+    if (!isGnaniConfigured()) {
       return res.status(503).json({
         status: 'error',
         code: 'GNANI_NOT_CONFIGURED',
-        message: 'Gnani AI access is not configured.',
+        message: 'AI Service Not Configured.',
       });
     }
 

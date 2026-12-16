@@ -18,8 +18,12 @@ export function TopBar({
   onOpenDisclosureDialog,
   onSelectView,
 }) {
-  const { status, latencyMs, payload } = healthState
+  const { status, stage, latencyMs, payload } = healthState
   const marketSvc = payload?.marketService
+  const expressOnline =
+    status === 'connected' ||
+    stage === 'checking-market' ||
+    stage === 'waking-market'
   const marketOnline = marketSvc?.status === 'online'
   const marketSession = marketSvc?.marketStatus?.state
 
@@ -39,7 +43,11 @@ export function TopBar({
         : 'Market Svc Offline'
       : status === 'error'
         ? 'API Offline'
-        : 'Checking'
+        : stage === 'waking-express'
+          ? 'Waking API...'
+          : stage === 'checking-market' || stage === 'waking-market'
+            ? 'Waking Market...'
+            : 'Checking'
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#1F242D] bg-[#0E1116] px-4 sm:px-6">
@@ -127,7 +135,11 @@ export function TopBar({
                 <div className="mt-1.5 flex items-center justify-between text-[12px]">
                   <span className="text-[#9AA4B2]">Express Gateway</span>
                   <span className="font-mono text-[#ECEFF4]">
-                    {payload?.status === 'ok' ? ':5000 Healthy' : statusText}
+                    {expressOnline || payload?.status === 'ok'
+                      ? 'Healthy'
+                      : status === 'checking'
+                        ? 'Waking...'
+                        : statusText}
                   </span>
                 </div>
                 <div className="mt-1 flex items-center justify-between text-[12px]">
@@ -137,7 +149,11 @@ export function TopBar({
                       marketOnline ? 'text-[#10B981]' : 'text-amber-400'
                     }`}
                   >
-                    {marketOnline ? ':8000 Online' : 'Offline'}
+                    {marketOnline
+                      ? 'Online'
+                      : status === 'checking'
+                        ? 'Waking...'
+                        : 'Offline'}
                   </span>
                 </div>
                 {latencyMs !== null && (

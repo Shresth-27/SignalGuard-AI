@@ -215,6 +215,7 @@ function ResearchReport({ report }) {
 export function AgentDebateView({
   symbol = 'RELIANCE.NS',
   bundle,
+  aiState,
 }) {
   const [selectedAgentId, setSelectedAgentId] = useState('bull')
   const [selectedRoundId, setSelectedRoundId] = useState('round1')
@@ -329,7 +330,7 @@ export function AgentDebateView({
 
       if (!status.configured) {
         setDebateError(
-          'Market evidence is ready. Authorized Gnani AI access is not configured.'
+          'AI Service Not Configured — Market evidence is ready, while Gnani AI debate stays disabled until GNANI_API_KEY is configured.'
         )
         return
       }
@@ -854,6 +855,18 @@ export function AgentDebateView({
                   Agents run sequentially to reduce API rate-limit errors. Please wait and avoid submitting again.
                 </p>
 
+              </div>
+            )}
+
+            {!submitting && !debateError && aiState?.status === 'not-configured' && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded border border-amber-500/40 bg-amber-500/5 p-3 text-[12px] text-amber-400"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  AI Service Not Configured — Market evidence retrieval remains active, and multi-agent debate is disabled until GNANI_API_KEY is provided.
+                </span>
               </div>
             )}
 

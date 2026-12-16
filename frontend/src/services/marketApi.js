@@ -1,18 +1,32 @@
 import axios from 'axios'
-
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || ''
+import {
+  AGENT_DEBATE_TIMEOUT_MS,
+  ANALYSIS_STATUS_TIMEOUT_MS,
+  MARKET_REQUEST_TIMEOUT_MS,
+  getApiBaseUrl,
+  isAbortOrCancelError,
+  retryWithBackoff,
+} from './apiRetry.js'
 
 const apiClient = axios.create({
-  baseURL: apiBaseUrl,
-  timeout: 18000,
+  baseURL: getApiBaseUrl(),
+  timeout: MARKET_REQUEST_TIMEOUT_MS,
 })
 
 function extractApiError(error) {
+  if (isAbortOrCancelError(error)) {
+    const cancelErr = new Error(error.message || 'Request cancelled')
+    cancelErr.name = error.name || 'CanceledError'
+    cancelErr.code = error.code || 'ERR_CANCELED'
+    cancelErr.isCanceled = true
+    return cancelErr
+  }
+
   const message =
     error?.response?.data?.message ||
     error?.message ||
     'Market data request failed'
-  const code = error?.response?.data?.code || 'REQUEST_FAILED'
+  const code = error?.response?.data?.code || error?.code || 'REQUEST_FAILED'
   const status = error?.response?.status || 0
   const err = new Error(message)
   err.code = code
@@ -20,65 +34,110 @@ function extractApiError(error) {
   return err
 }
 
-export async function searchMarketSymbols(query, indianOnly = true) {
+function getWithBoundedRetry(url, config = {}, retryOptions = {}) {
+  const { signal, timeout = MARKET_REQUEST_TIMEOUT_MS, ...restConfig } = config
+  const { maxAttempts = 2, baseDelayMs = 900, maxDelayMs = 3000 } = retryOptions
+
+  return retryWithBackoff(
+    ({ timeoutMs, signal: attemptSignal }) =>
+      apiClient
+        .get(url, {
+          ...restConfig,
+          timeout: timeoutMs,
+          signal: attemptSignal,
+        })
+        .then((res) => res.data),
+    {
+      maxAttempts,
+      baseDelayMs,
+      maxDelayMs,
+      perAttemptTimeoutMs: timeout,
+      signal,
+    }
+  )
+}
+
+export async function searchMarketSymbols(query, indianOnly = true, options = {}) {
   try {
-    const response = await apiClient.get('/api/market/search', {
+    return await getWithBoundedRetry('/api/market/search', {
       params: { q: query, indian_only: indianOnly, limit: 10 },
+      signal: options.signal,
     })
-    return response.data
   } catch (error) {
     throw extractApiError(error)
   }
 }
 
-export async function fetchMarketHistory(symbol, period = '1mo', interval = '1d') {
+export async function fetchMarketHistory(
+  symbol,
+  period = '1mo',
+  interval = '1d',
+  options = {}
+) {
   try {
-    const response = await apiClient.get('/api/market/history', {
+    return await getWithBoundedRetry('/api/market/history', {
       params: { symbol, period, interval },
+      signal: options.signal,
     })
-    return response.data
   } catch (error) {
     throw extractApiError(error)
   }
 }
 
-export async function fetchMarketVolume(symbol, period = '1mo', interval = '1d') {
+export async function fetchMarketVolume(
+  symbol,
+  period = '1mo',
+  interval = '1d',
+  options = {}
+) {
   try {
-    const response = await apiClient.get('/api/market/volume', {
+    return await getWithBoundedRetry('/api/market/volume', {
       params: { symbol, period, interval },
+      signal: options.signal,
     })
-    return response.data
   } catch (error) {
     throw extractApiError(error)
   }
 }
 
-export async function fetchCompanyInfo(symbol) {
+export async function fetchCompanyInfo(symbol, options = {}) {
   try {
-    const response = await apiClient.get('/api/market/info', {
+    return await getWithBoundedRetry('/api/market/info', {
       params: { symbol },
+      signal: options.signal,
     })
-    return response.data
   } catch (error) {
     throw extractApiError(error)
   }
 }
 
-export async function fetchMarketNews(symbol, limit = 8) {
+export async function fetchMarketNews(symbol, limit = 8, options = {}) {
   try {
-    const response = await apiClient.get('/api/market/news', {
+    return await getWithBoundedRetry('/api/market/news', {
       params: { symbol, limit },
+      signal: options.signal,
     })
-    return response.data
   } catch (error) {
     throw extractApiError(error)
   }
 }
 
-export async function fetchEvidencePacket(symbol) {
+export async function fetchEvidencePacket(symbol, options = {}) {
   try {
-    const response = await apiClient.get('/api/evidence/retrieve', {
+    return await getWithBoundedRetry('/api/evidence/retrieve', {
       params: { symbol },
+      signal: options.signal,
+    })
+  } catch (error) {
+    throw extractApiError(error)
+  }
+}
+
+export async function submitJudgeEventContext(payload, options = {}) {
+  try {
+    const response = await apiClient.post('/api/analysis/event-context', payload, {
+      timeout: MARKET_REQUEST_TIMEOUT_MS,
+      signal: options.signal,
     })
     return response.data
   } catch (error) {
@@ -86,33 +145,31 @@ export async function fetchEvidencePacket(symbol) {
   }
 }
 
-export async function submitJudgeEventContext(payload) {
+// Gnani AI configuration status (no AI credits consumed)
+export async function fetchAnalysisStatus(options = {}) {
   try {
-    const response = await apiClient.post('/api/analysis/event-context', payload)
-    return response.data
-  } catch (error) {
-    throw extractApiError(error)
-  }
-}
-
-// Gemini AI configuration status
-export async function fetchAnalysisStatus() {
-  try {
-    const response = await apiClient.get('/api/analysis/status')
-    return response.data
-  } catch (error) {
-    throw extractApiError(error)
-  }
-}
-
-// Multi-agent research debate
-export async function runAgentDebate(payload) {
-  try {
-    const response = await apiClient.post(
-      '/api/analysis/debate',
-      payload,
-      { timeout: 120000 }
+    const timeout = options.timeoutMs || ANALYSIS_STATUS_TIMEOUT_MS
+    return await getWithBoundedRetry(
+      '/api/analysis/status',
+      {
+        timeout,
+        signal: options.signal,
+        headers: { 'Cache-Control': 'no-cache' },
+      },
+      { maxAttempts: options.maxAttempts ?? 2, baseDelayMs: 500, maxDelayMs: 1500 }
     )
+  } catch (error) {
+    throw extractApiError(error)
+  }
+}
+
+// Multi-agent research debate (non-retried, fails fast on GNANI_NOT_CONFIGURED)
+export async function runAgentDebate(payload, options = {}) {
+  try {
+    const response = await apiClient.post('/api/analysis/debate', payload, {
+      timeout: AGENT_DEBATE_TIMEOUT_MS,
+      signal: options.signal,
+    })
     return response.data
   } catch (error) {
     throw extractApiError(error)

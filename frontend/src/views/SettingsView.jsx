@@ -83,14 +83,16 @@ function formatUptime(seconds) {
 
 export function SettingsView({
   healthState,
+  aiState,
   onRefreshHealth,
+  onRefreshAiStatus,
 }) {
   const [showRawJson, setShowRawJson] = useState(false)
   const [showAiJson, setShowAiJson] = useState(false)
 
-  const [aiStatus, setAiStatus] = useState(null)
-  const [aiLoading, setAiLoading] = useState(true)
-  const [aiError, setAiError] = useState('')
+  const [localAiStatus, setLocalAiStatus] = useState(null)
+  const [localAiLoading, setLocalAiLoading] = useState(!aiState)
+  const [localAiError, setLocalAiError] = useState('')
 
   const {
     status,
@@ -103,62 +105,84 @@ export function SettingsView({
   const marketService = payload?.marketService
 
   const backendOnline =
-    status !== 'error' && payload?.status === 'ok'
+    status === 'connected' && payload?.status === 'ok'
 
   const marketOnline =
     backendOnline && marketService?.status === 'online'
 
-  const geminiConfigured =
-    !aiError && aiStatus?.configured === true
+  const usingSharedAiState = Boolean(aiState)
+  const aiStatus = usingSharedAiState ? aiState.payload : localAiStatus
+  const aiLoading = usingSharedAiState
+    ? aiState.status === 'checking' || Boolean(aiState.isRefreshing)
+    : localAiLoading
+  const aiError = usingSharedAiState
+    ? aiState.status === 'unavailable'
+      ? aiState.errorMessage
+      : ''
+    : localAiError
+
+  const gnaniConfigured = usingSharedAiState
+    ? aiState.status === 'configured' && aiState.configured === true
+    : !aiError && aiStatus?.configured === true
 
   const refreshAiStatus = useCallback(async () => {
-    setAiLoading(true)
-    setAiError('')
+    if (onRefreshAiStatus) {
+      await onRefreshAiStatus()
+      return
+    }
+
+    setLocalAiLoading(true)
+    setLocalAiError('')
 
     try {
       const response = await fetchAnalysisStatus()
-      setAiStatus(response)
+      setLocalAiStatus(response)
     } catch (error) {
-      setAiStatus(null)
-      setAiError(error.message || 'Analysis API unavailable')
+      setLocalAiStatus(null)
+      setLocalAiError(error.message || 'Analysis API unavailable')
     } finally {
-      setAiLoading(false)
+      setLocalAiLoading(false)
     }
-  }, [])
+  }, [onRefreshAiStatus])
 
- useEffect(() => {
-  let active = true
+  useEffect(() => {
+    if (usingSharedAiState) return undefined
 
-  fetchAnalysisStatus()
-    .then((response) => {
-      if (active) {
-        setAiStatus(response)
-      }
-    })
-    .catch((error) => {
-      if (active) {
-        setAiStatus(null)
-        setAiError(
-          error.message || 'Analysis API unavailable'
-        )
-      }
-    })
-    .finally(() => {
-      if (active) {
-        setAiLoading(false)
-      }
-    })
+    let active = true
+    const controller = new AbortController()
 
-  return () => {
-    active = false
-  }
-}, [])
+    fetchAnalysisStatus({ signal: controller.signal })
+      .then((response) => {
+        if (active) {
+          setLocalAiStatus(response)
+        }
+      })
+      .catch((error) => {
+        if (active && !error?.isCanceled) {
+          setLocalAiStatus(null)
+          setLocalAiError(
+            error.message || 'Analysis API unavailable'
+          )
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLocalAiLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [usingSharedAiState])
 
   const refreshAll = async () => {
-    await Promise.allSettled([
-      Promise.resolve().then(() => onRefreshHealth?.()),
-      refreshAiStatus(),
-    ])
+    if (onRefreshHealth) {
+      await onRefreshHealth()
+      return
+    }
+    await refreshAiStatus()
   }
 
   return (
@@ -222,18 +246,18 @@ export function SettingsView({
         />
 
         <MetricCard
-          label="Gemini Engine"
+          label="Gnani AI Engine"
           value={
             aiLoading
               ? 'CHECKING'
               : aiError
                 ? 'UNAVAILABLE'
-                : geminiConfigured
+                : gnaniConfigured
                   ? 'CONFIGURED'
-                  : 'PENDING'
+                  : 'NOT CONFIGURED'
           }
           icon={BrainCircuit}
-          color={geminiConfigured ? '#10B981' : '#F59E0B'}
+          color={gnaniConfigured ? '#10B981' : '#F59E0B'}
         />
 
         <MetricCard
@@ -424,7 +448,7 @@ export function SettingsView({
 
       </section>
 
-      {/* Gemini Diagnostics */}
+      {/* Gnani AI Diagnostics */}
 
       <section className={PANEL}>
 
@@ -435,21 +459,21 @@ export function SettingsView({
             <BrainCircuit className="h-4 w-4 text-[#10B981]" />
 
             <h2 className="text-[13px] font-semibold text-[#ECEFF4]">
-              Gemini Multi-Agent Engine
+              Gnani Multi-Agent Engine
             </h2>
 
           </div>
 
           <StatusBadge
-            online={geminiConfigured && !aiLoading}
+            online={gnaniConfigured && !aiLoading}
             label={
               aiLoading
                 ? 'CHECKING'
                 : aiError
                   ? 'UNAVAILABLE'
-                  : geminiConfigured
+                  : gnaniConfigured
                     ? 'CONFIGURED'
-                    : 'ACCESS PENDING'
+                    : 'NOT CONFIGURED'
             }
           />
 
@@ -467,7 +491,7 @@ export function SettingsView({
 
             <InfoRow
               label="AI Provider"
-              value={aiStatus?.provider}
+              value={aiStatus?.provider || 'Gnani AI'}
             />
 
             <InfoRow
@@ -482,9 +506,9 @@ export function SettingsView({
                   ? 'Checking...'
                   : aiError
                     ? 'Unavailable'
-                    : geminiConfigured
+                    : gnaniConfigured
                       ? 'Configured'
-                      : 'Pending authorized access'
+                      : 'AI Service Not Configured'
               }
             />
 
@@ -520,7 +544,7 @@ export function SettingsView({
 
           </div>
 
-          {!geminiConfigured && !aiLoading && !aiError && (
+          {!gnaniConfigured && !aiLoading && !aiError && (
             <div className="flex items-start gap-3 rounded border border-amber-500/30 bg-amber-500/5 p-4">
 
               <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
@@ -528,14 +552,13 @@ export function SettingsView({
               <div>
 
                 <p className="text-[12px] font-semibold text-amber-400">
-                  Authorized Gemini Access Pending
+                  AI Service Not Configured
                 </p>
 
                 <p className="mt-1 text-[11px] leading-relaxed text-[#9AA4B2]">
-                  Agent roles are registered, but live AI
-                  generation requires authorized API access.
-                  The application does not fabricate AI
-                  responses when the provider is unavailable.
+                  Gnani AI (GNANI_API_KEY) is not configured. Market data,
+                  charts, and evidence retrieval remain active, and the
+                  application does not fabricate AI responses.
                 </p>
 
               </div>
@@ -543,7 +566,7 @@ export function SettingsView({
             </div>
           )}
 
-          {geminiConfigured && !aiLoading && (
+          {gnaniConfigured && !aiLoading && (
             <p className="text-[11px] text-[#9AA4B2]">
               API configuration detected. Successful model
               execution must be verified separately.
@@ -586,7 +609,7 @@ export function SettingsView({
             ['Frontend', 'React · Vite · Tailwind CSS', Globe],
             ['API Gateway', 'Node.js · Express', Server],
             ['Market Engine', 'Python · FastAPI · yfinance', Database],
-            ['AI Reasoning', 'Google Gemini · Multi-Agent', BrainCircuit],
+            ['AI Reasoning', 'Gnani AI · Evon v3.5', BrainCircuit],
           ].map(([name, stack, Icon]) => (
 
             <div

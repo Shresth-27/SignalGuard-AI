@@ -657,7 +657,7 @@ export function PaperPortfolioView({
 
             <div className="rounded border border-[#1F242D] bg-[#0E1116] p-3">
               <p className="text-[12px] text-[#ECEFF4]">
-                Gemini Judge Consensus Gate
+                Gnani Judge Consensus Gate
               </p>
 
               <p className="mt-1 font-mono text-[11px] text-amber-400">

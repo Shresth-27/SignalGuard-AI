@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { Toaster, toast } from 'sonner'
 import { Sidebar } from './components/layout/Sidebar'
@@ -6,13 +6,15 @@ import { TopBar } from './components/layout/TopBar'
 import { Dialog } from './components/ui/Dialog'
 import { SkeletonPanel } from './components/ui/SkeletonPanel'
 import { ALL_VIEWS, getViewMeta } from './data/navigation'
-import { fetchBackendHealth } from './services/healthApi'
+import { initializeBackendServices } from './services/appInit'
+import { fetchExpressLive, fetchMarketServiceHealth } from './services/healthApi'
 
 import {
-  fetchMarketHistory,
+  fetchAnalysisStatus,
   fetchCompanyInfo,
-  fetchMarketNews,
   fetchEvidencePacket,
+  fetchMarketHistory,
+  fetchMarketNews,
 } from './services/marketApi'
 
 const CompanyResearchView = lazy(() =>
@@ -47,9 +49,10 @@ function App() {
   const [commandOpen, setCommandOpen] = useState(false)
   const [disclosureOpen, setDisclosureOpen] = useState(false)
   const [commandFilter, setCommandFilter] = useState('')
-    const [symbol, setSymbol] = useState('RELIANCE.NS')
+  const [symbol, setSymbol] = useState('RELIANCE.NS')
   const [period, setPeriod] = useState('1mo')
   const [interval, setInterval] = useState('1d')
+  const [servicesReady, setServicesReady] = useState(false)
 
   const [bundle, setBundle] = useState({
     loading: true,
@@ -57,57 +60,208 @@ function App() {
     info: null,
     history: null,
     news: null,
+    evidence: null,
   })
 
   const [refreshKey, setRefreshKey] = useState(0)
 
+  const [healthState, setHealthState] = useState({
+    status: 'checking',
+    stage: 'checking-express',
+    latencyMs: null,
+    payload: null,
+    errorMessage: '',
+    isRefreshing: false,
+  })
+
+  const [aiState, setAiState] = useState({
+    status: 'checking',
+    configured: false,
+    provider: 'Gnani AI',
+    model: 'evon-v3.5',
+    agents: [],
+    payload: null,
+    errorMessage: '',
+    isRefreshing: false,
+  })
+
+  const initAbortRef = useRef(null)
+  const initRunIdRef = useRef(0)
+  const marketAbortRef = useRef(null)
+  const marketRunIdRef = useRef(0)
+
+  const runInitialization = useCallback(async ({ showToast = false, resetState = false } = {}) => {
+    initAbortRef.current?.abort()
+    const controller = new AbortController()
+    initAbortRef.current = controller
+    const runId = ++initRunIdRef.current
+
+    if (resetState) {
+      setHealthState((prev) => ({
+        ...prev,
+        status: 'checking',
+        stage: 'checking-express',
+        isRefreshing: true,
+        errorMessage: '',
+      }))
+    }
+
+    const result = await initializeBackendServices({
+      fetchExpressLive,
+      fetchMarketReadiness: fetchMarketServiceHealth,
+      fetchAiStatus: fetchAnalysisStatus,
+      signal: controller.signal,
+      onProgress: (update) => {
+        if (controller.signal.aborted || runId !== initRunIdRef.current) return
+        if (update.health) {
+          setHealthState((prev) => ({
+            ...prev,
+            ...update.health,
+            isRefreshing: true,
+          }))
+        }
+        if (update.ai) {
+          setAiState((prev) => ({
+            ...prev,
+            ...update.ai,
+            isRefreshing: true,
+          }))
+        }
+      },
+    })
+
+    if (result.aborted || controller.signal.aborted || runId !== initRunIdRef.current) {
+      return
+    }
+
+    setHealthState({
+      ...result.health,
+      isRefreshing: false,
+    })
+
+    setAiState({
+      ...result.ai,
+      isRefreshing: false,
+    })
+
+    if (result.readyForMarketData) {
+      setServicesReady(true)
+      if (showToast) {
+        toast.success(`Backend online (${result.health.latencyMs} ms)`)
+      }
+      return
+    }
+
+    setServicesReady(false)
+    setBundle((prev) => ({
+      ...prev,
+      loading: false,
+      error: {
+        code:
+          result.health.status === 'error'
+            ? 'API_OFFLINE'
+            : 'MARKET_SERVICE_OFFLINE',
+        message:
+          result.health.errorMessage ||
+          'Backend services are temporarily unavailable.',
+      },
+    }))
+
+    if (showToast) {
+      if (result.health.status === 'connected') {
+        toast.warning('Express gateway online, but market service is offline')
+      } else {
+        toast.error(`Backend unreachable: ${result.health.errorMessage}`)
+      }
+    }
+  }, [])
+
+  const refreshAiStatus = useCallback(async () => {
+    setAiState((prev) => ({ ...prev, isRefreshing: true }))
+    try {
+      const response = await fetchAnalysisStatus()
+      const configured = response?.configured === true
+      setAiState({
+        status: configured ? 'configured' : 'not-configured',
+        configured,
+        provider: response?.provider || 'Gnani AI',
+        model: response?.model || 'evon-v3.5',
+        agents: response?.agents || [],
+        payload: response,
+        errorMessage: configured ? '' : 'AI Service Not Configured',
+        isRefreshing: false,
+      })
+    } catch (error) {
+      setAiState({
+        status: 'unavailable',
+        configured: false,
+        provider: 'Gnani AI',
+        model: 'evon-v3.5',
+        agents: [],
+        payload: null,
+        errorMessage: error?.message || 'Unable to verify AI configuration',
+        isRefreshing: false,
+      })
+    }
+  }, [])
+
   useEffect(() => {
-    let active = true
+    const timerId = setTimeout(() => {
+      runInitialization({ showToast: false })
+    }, 0)
+    return () => {
+      clearTimeout(timerId)
+      initRunIdRef.current += 1
+      initAbortRef.current?.abort()
+    }
+  }, [runInitialization])
+
+  useEffect(() => {
+    if (!servicesReady) {
+      return undefined
+    }
+
+    marketAbortRef.current?.abort()
+    const controller = new AbortController()
+    marketAbortRef.current = controller
+    const runId = ++marketRunIdRef.current
 
     async function loadMarketData() {
-      setBundle({
+      setBundle((prev) => ({
+        ...prev,
         loading: true,
         error: null,
-        info: null,
-        history: null,
-        news: null,
-      })
+      }))
 
       const [history, info, news, evidence] = await Promise.allSettled([
-  fetchMarketHistory(symbol, period, interval),
-  fetchCompanyInfo(symbol),
-  fetchMarketNews(symbol),
-  fetchEvidencePacket(symbol),
-])
+        fetchMarketHistory(symbol, period, interval, { signal: controller.signal }),
+        fetchCompanyInfo(symbol, { signal: controller.signal }),
+        fetchMarketNews(symbol, 8, { signal: controller.signal }),
+        fetchEvidencePacket(symbol, { signal: controller.signal }),
+      ])
 
-      if (!active) return
+      if (controller.signal.aborted || runId !== marketRunIdRef.current) return
+
+      const historyErr = history.status === 'rejected' ? history.reason : null
+      if (historyErr?.isCanceled) return
 
       setBundle({
         loading: false,
-        error: history.status === 'rejected'
-          ? history.reason
-          : null,
-        history: history.status === 'fulfilled'
-          ? history.value
-          : null,
-        info: info.status === 'fulfilled'
-          ? info.value
-          : null,
-        news: news.status === 'fulfilled'
-          ? news.value
-          : null,
-          evidence: evidence.status === 'fulfilled'
-          ? evidence.value
-          : null,
+        error: historyErr,
+        history: history.status === 'fulfilled' ? history.value : null,
+        info: info.status === 'fulfilled' ? info.value : null,
+        news: news.status === 'fulfilled' ? news.value : null,
+        evidence: evidence.status === 'fulfilled' ? evidence.value : null,
       })
     }
 
     loadMarketData()
 
     return () => {
-      active = false
+      marketRunIdRef.current += 1
+      controller.abort()
     }
-  }, [symbol, period, interval, refreshKey])
+  }, [symbol, period, interval, refreshKey, servicesReady])
 
   const handleSelectSymbol = (newSymbol) => {
     setSymbol(newSymbol)
@@ -119,79 +273,18 @@ function App() {
   }
 
   const handleRefreshMarket = () => {
+    if (!servicesReady || healthState.status !== 'connected') {
+      setBundle((prev) => ({ ...prev, loading: true, error: null }))
+      runInitialization({ showToast: false, resetState: true })
+      return
+    }
     setRefreshKey((prev) => prev + 1)
   }
-  const [healthState, setHealthState] = useState({
-    status: 'checking',
-    latencyMs: null,
-    payload: null,
-    errorMessage: '',
-    isRefreshing: false,
-  })
 
-  const refreshHealth = useCallback(async (showToast = true) => {
-    setHealthState((prev) => ({ ...prev, isRefreshing: true, errorMessage: '' }))
-    try {
-      const { payload, latencyMs } = await fetchBackendHealth()
-      setHealthState({
-        status: 'connected',
-        latencyMs,
-        payload,
-        errorMessage: '',
-        isRefreshing: false,
-      })
-      if (showToast) {
-        toast.success(`Backend online (${latencyMs} ms)`)
-      }
-    } catch (error) {
-      const message =
-        error?.response?.data?.message ||
-        error?.message ||
-        'Unable to reach Express server on port 5000'
-      setHealthState({
-        status: 'error',
-        latencyMs: null,
-        payload: null,
-        errorMessage: message,
-        isRefreshing: false,
-      })
-      if (showToast) {
-        toast.error(`Backend unreachable: ${message}`)
-      }
-    }
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    fetchBackendHealth()
-      .then(({ payload, latencyMs }) => {
-        if (!active) return
-        setHealthState({
-          status: 'connected',
-          latencyMs,
-          payload,
-          errorMessage: '',
-          isRefreshing: false,
-        })
-      })
-      .catch((error) => {
-        if (!active) return
-        const message =
-          error?.response?.data?.message ||
-          error?.message ||
-          'Unable to reach Express server on port 5000'
-        setHealthState({
-          status: 'error',
-          latencyMs: null,
-          payload: null,
-          errorMessage: message,
-          isRefreshing: false,
-        })
-      })
-    return () => {
-      active = false
-    }
-  }, [])
+  const refreshHealth = useCallback(
+    (showToast = true) => runInitialization({ showToast, resetState: true }),
+    [runInitialization]
+  )
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -254,6 +347,7 @@ function App() {
       symbol={symbol}
       bundle={bundle}
       onRefresh={handleRefreshMarket}
+      aiState={aiState}
     />
   )
 
@@ -304,7 +398,9 @@ case 'forecasts':
         return (
           <SettingsView
             healthState={healthState}
+            aiState={aiState}
             onRefreshHealth={() => refreshHealth(true)}
+            onRefreshAiStatus={refreshAiStatus}
           />
         )
       default:
