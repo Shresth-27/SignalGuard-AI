@@ -12,7 +12,7 @@
 
 ## Live Deployment
 
-- Website: https://signalguard-ai-nu.vercel.app
+- Website: https://signalguard-ai.netlify.app
 - GitHub: https://github.com/Shresth-27/SignalGuard-AI
 - Market Service: https://signalguard-market-service.onrender.com
 
