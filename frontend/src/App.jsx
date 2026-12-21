@@ -10,6 +10,11 @@ import { initializeBackendServices } from './services/appInit'
 import { fetchExpressLive, fetchMarketServiceHealth } from './services/healthApi'
 
 import {
+  readMarketCache,
+  saveMarketCache,
+} from './services/marketCache.js'
+
+import {
   fetchAnalysisStatus,
   fetchCompanyInfo,
   fetchEvidencePacket,
@@ -176,6 +181,44 @@ function App() {
     }
   }, [])
 
+  useEffect(() => {
+    const handleOffline = () => {
+      initRunIdRef.current += 1
+      initAbortRef.current?.abort()
+
+      marketRunIdRef.current += 1
+      marketAbortRef.current?.abort()
+
+      setServicesReady(false)
+
+      setHealthState({
+        status: 'error',
+        stage: 'offline',
+        latencyMs: null,
+        payload: null,
+        errorMessage: 'Internet connection unavailable',
+        isRefreshing: false,
+      })
+    }
+
+    const handleOnline = () => {
+      runInitialization({
+        showToast: false,
+        resetState: true,
+      })
+    }
+
+    window.addEventListener('offline', handleOffline)
+    window.addEventListener('online', handleOnline)
+
+    if (!navigator.onLine) handleOffline()
+
+    return () => {
+      window.removeEventListener('offline', handleOffline)
+      window.removeEventListener('online', handleOnline)
+    }
+  }, [runInitialization])
+
   const refreshAiStatus = useCallback(async () => {
     setAiState((prev) => ({ ...prev, isRefreshing: true }))
     try {
@@ -218,6 +261,36 @@ function App() {
 
   useEffect(() => {
     if (!servicesReady) {
+      const cachedData = readMarketCache(symbol, period, interval)
+      const isOffline = !navigator.onLine || healthState.status === 'error'
+
+      if (cachedData) {
+        setBundle({
+          ...cachedData,
+          evidence: null,
+          loading: false,
+          refreshing: !isOffline,
+          cached: true,
+          error: null,
+        })
+      } else {
+        setBundle({
+          history: null,
+          info: null,
+          news: null,
+          evidence: null,
+          loading: !isOffline,
+          refreshing: !isOffline,
+          cached: false,
+          error: isOffline
+            ? {
+              code: 'DATA_UNAVAILABLE',
+              message: 'Connection unavailable. No saved data found for this selection.',
+            }
+            : null,
+        })
+      }
+
       return undefined
     }
 
@@ -227,11 +300,19 @@ function App() {
     const runId = ++marketRunIdRef.current
 
     async function loadMarketData() {
-      setBundle((prev) => ({
-        ...prev,
-        loading: true,
+      const cachedData = readMarketCache(symbol, period, interval)
+
+      setBundle({
+        history: null,
+        info: null,
+        news: null,
+        evidence: null,
+        ...cachedData,
+        loading: !cachedData,
         error: null,
-      }))
+        cached: Boolean(cachedData),
+        refreshing: true,
+      })
 
       const [history, info, news, evidence] = await Promise.allSettled([
         fetchMarketHistory(symbol, period, interval, { signal: controller.signal }),
@@ -245,14 +326,42 @@ function App() {
       const historyErr = history.status === 'rejected' ? history.reason : null
       if (historyErr?.isCanceled) return
 
-      setBundle({
-        loading: false,
-        error: historyErr,
+      const freshData = {
         history: history.status === 'fulfilled' ? history.value : null,
         info: info.status === 'fulfilled' ? info.value : null,
         news: news.status === 'fulfilled' ? news.value : null,
         evidence: evidence.status === 'fulfilled' ? evidence.value : null,
-      })
+      }
+
+      if (freshData.history?.bars?.length) {
+        saveMarketCache(symbol, period, interval, freshData)
+
+        setBundle({
+          ...freshData,
+          loading: false,
+          refreshing: false,
+          cached: false,
+          error: null,
+        })
+      } else if (cachedData) {
+        setBundle({
+          ...cachedData,
+          evidence: freshData.evidence,
+          loading: false,
+          refreshing: false,
+          cached: true,
+          error: null,
+          refreshError: historyErr,
+        })
+      } else {
+        setBundle({
+          ...freshData,
+          loading: false,
+          refreshing: false,
+          cached: false,
+          error: historyErr || new Error('Market data unavailable'),
+        })
+      }
     }
 
     loadMarketData()
@@ -261,7 +370,7 @@ function App() {
       marketRunIdRef.current += 1
       controller.abort()
     }
-  }, [symbol, period, interval, refreshKey, servicesReady])
+  }, [symbol, period, interval, refreshKey, servicesReady, healthState.status])
 
   const handleSelectSymbol = (newSymbol) => {
     setSymbol(newSymbol)
@@ -273,6 +382,11 @@ function App() {
   }
 
   const handleRefreshMarket = () => {
+    if (!navigator.onLine) {
+      toast.warning('You are offline. Please reconnect to refresh data.')
+      return
+    }
+
     if (!servicesReady || healthState.status !== 'connected') {
       setBundle((prev) => ({ ...prev, loading: true, error: null }))
       runInitialization({ showToast: false, resetState: true })
@@ -330,70 +444,70 @@ function App() {
     switch (activeView) {
       case 'research':
         return (
-<CompanyResearchView
-  symbol={symbol}
-  period={period}
-  bundle={bundle}
-  onSelectSymbol={handleSelectSymbol}
-  onChangeTimeframe={handleChangeTimeframe}
-  onRefresh={handleRefreshMarket}
-  onNavigate={setActiveView}
-  healthState={healthState}
-/>
+          <CompanyResearchView
+            symbol={symbol}
+            period={period}
+            bundle={bundle}
+            onSelectSymbol={handleSelectSymbol}
+            onChangeTimeframe={handleChangeTimeframe}
+            onRefresh={handleRefreshMarket}
+            onNavigate={setActiveView}
+            healthState={healthState}
+          />
         )
       case 'debate':
-  return (
-    <AgentDebateView
-      symbol={symbol}
-      bundle={bundle}
-      onRefresh={handleRefreshMarket}
-      aiState={aiState}
-    />
-  )
+        return (
+          <AgentDebateView
+            symbol={symbol}
+            bundle={bundle}
+            onRefresh={handleRefreshMarket}
+            aiState={aiState}
+          />
+        )
 
-case 'forecasts':
-  return (
-    <ForecastAnalysisView
-      symbol={symbol}
-      period={period}
-      bundle={bundle}
-      onChangeTimeframe={handleChangeTimeframe}
-    />
-  )
+      case 'forecasts':
+        return (
+          <ForecastAnalysisView
+            symbol={symbol}
+            period={period}
+            bundle={bundle}
+            onChangeTimeframe={handleChangeTimeframe}
+          />
+        )
       case 'evidence':
-  return (
-    <EvidenceExplorerView
-      symbol={symbol}
-      bundle={bundle}
-      onRefresh={handleRefreshMarket}
-    />
-  )
+        return (
+          <EvidenceExplorerView
+            symbol={symbol}
+            bundle={bundle}
+            onRefresh={handleRefreshMarket}
+          />
+        )
       case 'manipulation':
-  return (
-    <ManipulationCenterView
-      symbol={symbol}
-      period={period}
-      bundle={bundle}
-      onRefresh={handleRefreshMarket}
-      onChangeTimeframe={handleChangeTimeframe}
-    />
-  )
+        return (
+          <ManipulationCenterView
+            symbol={symbol}
+            period={period}
+            bundle={bundle}
+            onRefresh={handleRefreshMarket}
+            onChangeTimeframe={handleChangeTimeframe}
+          />
+        )
       case 'portfolio':
-  return (
-    <PaperPortfolioView
-      symbol={symbol}
-      bundle={bundle}
-      onRefresh={handleRefreshMarket}
-    />
-  )
+        return (
+          <PaperPortfolioView
+            symbol={symbol}
+            bundle={bundle}
+            onRefresh={handleRefreshMarket}
+          />
+        )
       case 'simulator':
-  return (
-    <ShockSimulatorView
-      symbol={symbol}
-      bundle={bundle}
-      onRefresh={handleRefreshMarket}
-    />
-  )
+        return (
+          <ShockSimulatorView
+            symbol={symbol}
+            bundle={bundle}
+            onRefresh={handleRefreshMarket}
+          />
+        )
       case 'settings':
         return (
           <SettingsView
@@ -405,16 +519,16 @@ case 'forecasts':
         )
       default:
         return (
-<CompanyResearchView
-  symbol={symbol}
-  period={period}
-  bundle={bundle}
-  onSelectSymbol={handleSelectSymbol}
-  onChangeTimeframe={handleChangeTimeframe}
-  onRefresh={handleRefreshMarket}
-  onNavigate={setActiveView}
-  healthState={healthState}
-/>
+          <CompanyResearchView
+            symbol={symbol}
+            period={period}
+            bundle={bundle}
+            onSelectSymbol={handleSelectSymbol}
+            onChangeTimeframe={handleChangeTimeframe}
+            onRefresh={handleRefreshMarket}
+            onNavigate={setActiveView}
+            healthState={healthState}
+          />
         )
     }
   }
