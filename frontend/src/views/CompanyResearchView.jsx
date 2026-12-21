@@ -60,7 +60,16 @@ export function CompanyResearchView({
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState('')
 
- const { loading, error, info, history, news } = bundle ?? {}
+  const {
+    loading,
+    error,
+    info,
+    history,
+    news,
+    cached,
+    cachedAt,
+    refreshing,
+  } = bundle ?? {}
   const summary = history?.summary || {}
   const bars = history?.bars || []
   const articles = news?.articles || []
@@ -139,11 +148,10 @@ export function CompanyResearchView({
               key={item}
               type="button"
               onClick={() => onSelectSymbol(item)}
-              className={`rounded border px-2 py-1 font-mono text-[11px] transition-colors ${
-                symbol === item
-                  ? 'border-[#10B981]/60 bg-[#161A22] text-[#10B981]'
-                  : 'border-[#1F242D] bg-[#11141A] text-[#9AA4B2] hover:text-[#ECEFF4]'
-              }`}
+              className={`rounded border px-2 py-1 font-mono text-[11px] transition-colors ${symbol === item
+                ? 'border-[#10B981]/60 bg-[#161A22] text-[#10B981]'
+                : 'border-[#1F242D] bg-[#11141A] text-[#9AA4B2] hover:text-[#ECEFF4]'
+                }`}
             >
               {item}
             </button>
@@ -157,11 +165,10 @@ export function CompanyResearchView({
                 key={opt.id}
                 type="button"
                 onClick={() => onChangeTimeframe(opt.id, '1d')}
-                className={`rounded px-2.5 py-1 font-mono text-[11px] transition-colors ${
-                  period === opt.id
-                    ? 'bg-[#161A22] text-[#ECEFF4]'
-                    : 'text-[#9AA4B2] hover:text-[#ECEFF4]'
-                }`}
+                className={`rounded px-2.5 py-1 font-mono text-[11px] transition-colors ${period === opt.id
+                  ? 'bg-[#161A22] text-[#ECEFF4]'
+                  : 'text-[#9AA4B2] hover:text-[#ECEFF4]'
+                  }`}
               >
                 {opt.label}
               </button>
@@ -180,6 +187,38 @@ export function CompanyResearchView({
           </button>
         </div>
       </div>
+
+      {cached && history && (
+        <div
+          role="status"
+          className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3.5"
+        >
+          <p className="text-[12px] font-semibold text-amber-400">
+            Cached Data
+          </p>
+
+          <p className="mt-1 text-[11px] text-[#9AA4B2]">
+            Showing previously saved market data.
+            This is not real-time market data.
+          </p>
+
+          {cachedAt && (
+            <p className="mt-1 font-mono text-[11px] text-[#9AA4B2]">
+              Last saved: {new Date(cachedAt).toLocaleString('en-IN')}
+            </p>
+          )}
+        </div>
+      )}
+
+      {refreshing && !cached && (
+        <div
+          role="status"
+          className="flex items-center gap-2 rounded-md border border-[#1F242D] bg-[#11141A] p-3 text-[12px] text-[#9AA4B2]"
+        >
+          <RefreshCw className="h-4 w-4 animate-spin text-[#10B981]" />
+          Refreshing market data...
+        </div>
+      )}
 
       {/* Live Search Results Panel */}
       {(searchResults.length > 0 || searchError) && (
@@ -281,9 +320,8 @@ export function CompanyResearchView({
                 {formatInr(summary.latestClose)}
               </p>
               <p
-                className={`mt-0.5 font-mono text-[11px] tabular-nums ${
-                  (summary.dayChangePct ?? 0) >= 0 ? 'text-[#10B981]' : 'text-rose-400'
-                }`}
+                className={`mt-0.5 font-mono text-[11px] tabular-nums ${(summary.dayChangePct ?? 0) >= 0 ? 'text-[#10B981]' : 'text-rose-400'
+                  }`}
               >
                 {summary.dayChangePct !== null
                   ? `${summary.dayChangePct >= 0 ? '+' : ''}${summary.dayChangePct}% vs prev close`
@@ -296,9 +334,8 @@ export function CompanyResearchView({
                 Period Return ({period.toUpperCase()})
               </p>
               <p
-                className={`mt-1.5 font-mono text-[17px] font-semibold tabular-nums ${
-                  (summary.periodChangePct ?? 0) >= 0 ? 'text-[#10B981]' : 'text-rose-400'
-                }`}
+                className={`mt-1.5 font-mono text-[17px] font-semibold tabular-nums ${(summary.periodChangePct ?? 0) >= 0 ? 'text-[#10B981]' : 'text-rose-400'
+                  }`}
               >
                 {summary.periodChangePct !== null
                   ? `${summary.periodChangePct >= 0 ? '+' : ''}${summary.periodChangePct}%`
